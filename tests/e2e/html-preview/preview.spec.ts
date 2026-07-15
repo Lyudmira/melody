@@ -1,0 +1,34 @@
+import { expect, test } from '@playwright/test';
+
+test('streams in one stable shell and executes scripts once after completion', async ({ page }) => {
+  await page.goto('/html-preview-test');
+  const iframe = page.locator('iframe[title="Generated HTML preview"]');
+  await expect(iframe).toHaveCount(1);
+  const shellElement = await iframe.evaluate((node) => { (node as HTMLIFrameElement & { marker?: string }).marker = 'shell'; return true; });
+  expect(shellElement).toBe(true);
+  const frame = page.frameLocator('iframe[title="Generated HTML preview"]');
+  await expect(frame.locator('#card')).toContainText('Hello');
+  await frame.locator('#name').fill('typed value');
+  await page.getByRole('button', { name: 'Append' }).click();
+  await expect(frame.locator('#more')).toContainText('More');
+  expect(await frame.locator('#name').inputValue()).toBe('typed value');
+  expect(await iframe.evaluate((node) => (node as HTMLIFrameElement & { marker?: string }).marker)).toBe('shell');
+  expect(await frame.locator('body').first().evaluate(() => (window as typeof window & { executionCount?: number }).executionCount)).toBeUndefined();
+
+  await page.getByRole('button', { name: 'Complete' }).click();
+  await expect.poll(() => iframe.evaluate((node) => (node as HTMLIFrameElement & { marker?: string }).marker)).toBeUndefined();
+  const staticFrame = page.frameLocator('iframe[title="Generated HTML preview"]');
+  await expect.poll(() => staticFrame.locator('body').first().evaluate(() => (window as typeof window & { executionCount?: number }).executionCount)).toBe(1);
+  expect(await staticFrame.locator('body').first().evaluate(() => localStorage.getItem('ok'))).toBe('1');
+});
+
+test('keeps permanent canvas identity during streaming morphs', async ({ page }) => {
+  await page.goto('/html-preview-test');
+  const iframe = page.locator('iframe[title="Generated HTML preview"]');
+  await expect(iframe).toHaveCount(1);
+  await expect(page.frameLocator('iframe[title="Generated HTML preview"]').locator('#chart')).toBeAttached();
+  const frame = page.frameLocator('iframe[title="Generated HTML preview"]');
+  await frame.locator('#chart').evaluate((node) => { (node as HTMLCanvasElement & { marker?: string }).marker = 'kept'; });
+  await page.getByRole('button', { name: 'Append' }).click();
+  await expect.poll(() => frame.locator('#chart').evaluate((node) => (node as HTMLCanvasElement & { marker?: string }).marker)).toBe('kept');
+});

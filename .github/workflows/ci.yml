@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LLM_GATEWAY_API_KEY: test-key
+      LLM_GATEWAY_BASE_URL: http://127.0.0.1:3000/v1
+      MELODY_ADMIN_PASSWORD: test-password
+      MELODY_ADMIN_USERNAME: admin
+      NEXT_AUTH_SECRET: test-only-secret-with-sufficient-length
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          cache: npm
+          node-version: 20.19.0
+      - run: npm ci
+      - run: npm run check:html-preview
+      - run: npm run type-check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LLM_GATEWAY_API_KEY: test-key
+      LLM_GATEWAY_BASE_URL: http://127.0.0.1:3000/v1
+      MELODY_ADMIN_PASSWORD: test-password
+      MELODY_ADMIN_USERNAME: admin
+      NEXT_AUTH_SECRET: test-only-secret-with-sufficient-length
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          cache: npm
+          node-version: 20.19.0
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

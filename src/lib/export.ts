@@ -43,7 +43,7 @@ export const importBackup = async (db: MelodyDB, file: File) => {
   const sessionIds = new Set(parsed.sessions.map(({ id }) => id));
   const attachmentIds = new Set(parsed.attachments.map(({ id }) => id));
   if (parsed.messages.some((message) => !sessionIds.has(message.sessionId) || (message.attachmentIds || []).some((id) => !attachmentIds.has(id)))) throw new Error('Backup references are invalid.');
-  await db.transaction('rw', db.attachments, db.folders, db.messages, db.sessions, db.settings, async () => {
+  await db.transaction('rw', [db.attachments, db.folders, db.messages, db.sessions, db.settings], async () => {
     await Promise.all([db.attachments.clear(), db.folders.clear(), db.messages.clear(), db.sessions.clear(), db.settings.clear()]);
     await db.attachments.bulkPut(attachments); await db.folders.bulkPut(parsed.folders); await db.sessions.bulkPut(parsed.sessions); await db.messages.bulkPut(parsed.messages);
     if (parsed.settings) await db.settings.put(parsed.settings);

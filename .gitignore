@@ -8,3 +8,6 @@ node_modules
 
 public/sw.js
 public/workbox-*.js
+coverage
+playwright-report
+test-results
