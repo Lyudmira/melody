@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { getGeminiSourceGatewayConfig } from '@/lib/config';
+import { buildSourceCompletionBody } from '@/lib/source-generation';
 
 export const runtime = 'nodejs';
 
@@ -18,7 +19,7 @@ export const POST = auth(async (request) => {
   if (messages.length !== body.messages.length) return Response.json({ error: 'Invalid messages' }, { status: 400 });
   const config = getGeminiSourceGatewayConfig();
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {
-    body: JSON.stringify({ messages, model: config.model, stream: true }),
+    body: JSON.stringify(buildSourceCompletionBody(messages, config.model)),
     headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
     method: 'POST', signal: request.signal,
   });
