@@ -1,29 +1,38 @@
-export const streamChat = async ({ body, onText, signal }: {
+const streamCompletion = async ({ body, endpoint, onText, signal }: {
   body: unknown;
+  endpoint: string;
   onText: (text: string) => void;
   signal: AbortSignal;
 }) => {
-  const response = await fetch('/api/chat', { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, method: 'POST', signal });
+  const response = await fetch(endpoint, { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, method: 'POST', signal });
   if (!response.ok || !response.body) throw new Error((await response.text()) || `Request failed: ${response.status}`);
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+
+  const consume = (event: string) => {
+    for (const line of event.split('\n')) {
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === '[DONE]') continue;
+      const parsed = JSON.parse(data) as { error?: { message?: string }; choices?: Array<{ delta?: { content?: string } }> };
+      if (parsed.error) throw new Error(parsed.error.message || 'Upstream stream error');
+      const text = parsed.choices?.[0]?.delta?.content;
+      if (text) onText(text);
+    }
+  };
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
     const events = buffer.split('\n\n');
     buffer = events.pop() || '';
-    for (const event of events) {
-      for (const line of event.split('\n')) {
-        if (!line.startsWith('data:')) continue;
-        const data = line.slice(5).trim();
-        if (!data || data === '[DONE]') continue;
-        const parsed = JSON.parse(data) as { error?: { message?: string }; choices?: Array<{ delta?: { content?: string } }> };
-        if (parsed.error) throw new Error(parsed.error.message || 'Upstream stream error');
-        const text = parsed.choices?.[0]?.delta?.content;
-        if (text) onText(text);
-      }
-    }
+    for (const event of events) consume(event);
   }
+  buffer += decoder.decode().replace(/\r\n/g, '\n');
+  if (buffer.trim()) consume(buffer);
 };
+
+export const streamChat = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/chat' });
+export const streamHtml = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/html' });

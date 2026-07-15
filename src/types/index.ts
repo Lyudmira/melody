@@ -31,6 +31,7 @@ export interface MessageRecord {
   parentId?: string;
   role: 'assistant' | 'system' | 'user';
   sessionId: string;
+  sourceContent?: string;
   updatedAt: number;
 }
 

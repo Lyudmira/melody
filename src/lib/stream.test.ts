@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { streamChat } from './stream';
+import { streamChat, streamHtml } from './stream';
 
 const encode = (value: string) => new TextEncoder().encode(value);
 
@@ -33,6 +33,35 @@ describe('streamChat', () => {
 
     expect(output).toEqual(['Hello', ' world']);
     expect(fetchMock).toHaveBeenCalledWith('/api/chat', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('streams HTML through the dedicated endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(responseStream(
+      'data: {"choices":[{"delta":{"content":"```html\\n<html>"}}]}\r\n\r\n',
+      'data: {"choices":[{"delta":{"content":"</html>\\n```"}}]}\r\n\r\n',
+      'data: [DONE]\r\n\r\n',
+    ), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const output: string[] = [];
+    await streamHtml({
+      body: { content: 'source' },
+      onText: (text) => output.push(text),
+      signal: new AbortController().signal,
+    });
+
+    expect(output.join('')).toBe('```html\n<html></html>\n```');
+    expect(fetchMock).toHaveBeenCalledWith('/api/html', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('consumes a final SSE event without a trailing separator', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(responseStream(
+      'data: {"choices":[{"delta":{"content":"final"}}]}',
+    ), { status: 200 })));
+
+    const output: string[] = [];
+    await streamHtml({ body: {}, onText: (text) => output.push(text), signal: new AbortController().signal });
+    expect(output).toEqual(['final']);
   });
 
   it('surfaces upstream stream errors', async () => {
