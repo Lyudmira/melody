@@ -9,6 +9,24 @@ test('keeps the GPT source stage hidden behind an HTML preparing view', async ({
 
 import { expect, test } from '@playwright/test';
 
+
+test('grows the streaming frame with generated content', async ({ page }) => {
+  await page.goto('/html-preview-test');
+  const iframe = page.locator('iframe[title="Generated HTML preview"]');
+  const before = await iframe.evaluate((node) => node.getBoundingClientRect().height);
+  await page.getByRole('button', { name: 'Grow' }).click();
+  await expect(page.frameLocator('iframe[title="Generated HTML preview"]').locator('#tall')).toBeAttached();
+  await expect.poll(() => iframe.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThan(before + 400);
+});
+
+test('adapts generated HTML to Melody dark mode without inverting images twice', async ({ page }) => {
+  await page.goto('/html-preview-test');
+  await page.locator('html').evaluate((node) => node.classList.add('dark'));
+  const frame = page.frameLocator('iframe[title="Generated HTML preview"]');
+  await expect.poll(() => frame.locator('html').evaluate((node) => getComputedStyle(node).filter)).toContain('invert(0.9)');
+  await expect.poll(() => frame.locator('canvas').evaluate((node) => getComputedStyle(node).filter)).toContain('invert(1)');
+});
+
 test('streams in one stable shell and executes scripts once after completion', async ({ page }) => {
   await page.goto('/html-preview-test');
   const iframe = page.locator('iframe[title="Generated HTML preview"]');

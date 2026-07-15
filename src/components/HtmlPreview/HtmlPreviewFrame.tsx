@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { DEFAULT_HEIGHT, DEFAULT_SANDBOX, MAX_HEIGHT_RATIO, MAX_INLINE_HTML_LENGTH, MIN_HEIGHT } from './constants';
+import { DEFAULT_HEIGHT, DEFAULT_SANDBOX, MAX_INLINE_HTML_LENGTH, MIN_HEIGHT } from './constants';
 import { FRAME_ERROR, FRAME_HEIGHT, FRAME_READY, FRAME_UPDATE, type ParentUpdateMessage } from './protocol/messages';
 import { parseFrameMessage } from './protocol/validateMessage';
 import { buildShellDocument } from './source/buildShellDocument';
@@ -16,11 +16,20 @@ export default function HtmlPreviewFrame({ content, snapshot, streaming }: { con
   const frameRef = useRef<HTMLIFrameElement>(null);
   const sequence = useRef(0);
   const [height, setHeight] = useState(DEFAULT_HEIGHT);
+  const [darkMode, setDarkMode] = useState(false);
   const [ready, setReady] = useState(false);
   const [runtimeError, setRuntimeError] = useState('');
   const tooLarge = content.length > MAX_INLINE_HTML_LENGTH;
   useEffect(() => setNonce(crypto.randomUUID()), []);
-  const source = useMemo(() => !nonce || tooLarge ? '' : streaming ? buildShellDocument(identity) : buildStaticDocument({ ...identity, content }), [content, identity, nonce, streaming, tooLarge]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const update = () => setDarkMode(root.classList.contains('dark'));
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(root, { attributeFilter: ['class'], attributes: true });
+    return () => observer.disconnect();
+  }, []);
+  const source = useMemo(() => !nonce || tooLarge ? '' : streaming ? buildShellDocument({ ...identity, darkMode }) : buildStaticDocument({ ...identity, content, darkMode }), [content, darkMode, identity, nonce, streaming, tooLarge]);
 
   useEffect(() => { setReady(false); setRuntimeError(''); sequence.current = 0; }, [source]);
   useEffect(() => {
@@ -31,8 +40,8 @@ export default function HtmlPreviewFrame({ content, snapshot, streaming }: { con
       if (message.type === FRAME_READY) setReady(true);
       if (message.type === FRAME_ERROR) setRuntimeError(message.message);
       if (message.type === FRAME_HEIGHT) {
-        const capped = Math.min(Math.max(message.height, MIN_HEIGHT), Math.round(window.innerHeight * MAX_HEIGHT_RATIO));
-        setHeight((current) => streaming ? Math.max(current, capped) : capped);
+        const measured = Math.max(message.height, MIN_HEIGHT);
+        setHeight((current) => streaming ? Math.max(current, measured) : measured);
       }
     };
     window.addEventListener('message', handler);
