@@ -34,5 +34,5 @@ export const dateTitle = () => {
 };
 
 export const defaultSettings = (): MelodySettings => ({
-  id: 'app', betterAnswer: false, language: 'en-US', model: 'gpt-5.5', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: Date.now(),
+  id: 'app', directHtmlTestMode: false, betterAnswer: false, language: 'en-US', model: 'gpt-5.5', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: Date.now(),
 });

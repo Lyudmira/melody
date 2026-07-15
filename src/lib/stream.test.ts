@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { streamChat, streamHtml, streamPreamble, streamSource } from './stream';
+import { streamChat, streamDirectHtml, streamHtml, streamPreamble, streamSource } from './stream';
 
 const encode = (value: string) => new TextEncoder().encode(value);
 
@@ -52,6 +52,13 @@ describe('streamChat', () => {
 
     expect(output.join('')).toBe('```html\n<html></html>\n```');
     expect(fetchMock).toHaveBeenCalledWith('/api/html', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('streams direct HTML test answers through the dedicated endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(responseStream('data: {"choices":[{"delta":{"content":"html"}}]}\n\n'), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock); const output: string[] = [];
+    await streamDirectHtml({ body: { messages: [] }, onText: (text) => output.push(text), signal: new AbortController().signal });
+    expect(output).toEqual(['html']); expect(fetchMock).toHaveBeenCalledWith('/api/direct-html', expect.objectContaining({ method: 'POST' }));
   });
 
   it('streams default formal answers through the Gemini source endpoint', async () => {

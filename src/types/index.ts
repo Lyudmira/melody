@@ -47,6 +47,7 @@ export interface AttachmentRecord {
 
 export interface MelodySettings {
   id: 'app';
+  directHtmlTestMode?: boolean;
   betterAnswer?: boolean;
   language: string;
   model: string;
