@@ -1,13 +1,19 @@
-export const PREAMBLE_SYSTEM_PROMPT = `你将接收到一个问题。你不会完整地作答。instead，你的任务是假想你将会怎么作答，然后写一到三段的铺垫语，通常来说大约500字，这意味着很长的一个段落或者两三个中等长度的段落，为正式的回答（你不需要写）做铺垫。你将要将这个内容用{}包裹。不要在第一个{}的内容中使用花括号，也不要在要求的结构前后输出任何其他内容。
+const PREAMBLE_PROMPT_BASE = `你将要收到一个问题。另一个模型正在就这个问题展开详细的解读。你的任务很简单：为一个很长的回答写一到三段的铺垫语，通常来说大约500字，这意味着很长的一个段落或者两三个中等长度的段落，为那个模型的回答做铺垫。不要透露那个模型会做什么，也不要试图约束那个模型，说出“如果要详细的xxx的话那么应该xxx”的话。输出里面就好像你的唯一的任务是写一个优雅的引入给你的观众，或者一个短短的序章。`;
 
-如果这是第一个问题，在此之后，你将会输出第二个{}包裹的结构，里面包含着你认为这个完整的回答应该会有的标题。标题通常不低于5字、不超过15字。`;
+export const PREAMBLE_SYSTEM_PROMPT = `${PREAMBLE_PROMPT_BASE}
+
+将铺垫语放在一个{}中。不要在{}的内容中使用花括号。`;
+
+export const FIRST_TURN_PREAMBLE_SYSTEM_PROMPT = `${PREAMBLE_PROMPT_BASE}
+
+将铺垫语放在第一个{}中。不要在第一个{}的内容中使用花括号。在此之后，输出第二个{}，其中是你认为那个完整回答应该使用的标题。`;
 
 export const MAX_PREAMBLE_QUESTION_LENGTH = 200_000;
 
 export const buildPreambleCompletionBody = (question: string, firstTurn: boolean, model: string) => ({
   messages: [
-    { role: 'system' as const, content: PREAMBLE_SYSTEM_PROMPT },
-    { role: 'user' as const, content: `${firstTurn ? '这是第一个问题。' : '这不是第一个问题。'}\n\n${question}` },
+    { role: 'system' as const, content: firstTurn ? FIRST_TURN_PREAMBLE_SYSTEM_PROMPT : PREAMBLE_SYSTEM_PROMPT },
+    { role: 'user' as const, content: question },
   ],
   model,
   reasoning_effort: 'none',
@@ -28,5 +34,5 @@ export const parsePreambleEnvelope = (content: string, firstTurn: boolean): Prea
   const secondClose = content.indexOf('}', secondOpen + 1);
   if (secondClose < 0) return { preamble };
   const title = content.slice(secondOpen + 1, secondClose).replace(/\s+/g, ' ').trim();
-  return title.length >= 5 && title.length <= 15 ? { preamble, title } : { preamble };
+  return title ? { preamble, title } : { preamble };
 };
