@@ -1,0 +1,56 @@
+export type ReasoningEffort = 'low' | 'medium' | 'high';
+
+export interface FolderRecord {
+  createdAt: number;
+  id: string;
+  name: string;
+  sort: number;
+  updatedAt: number;
+}
+
+export interface SessionRecord {
+  avatar?: string;
+  createdAt: number;
+  favorite: boolean;
+  folderId?: string;
+  forkedFromMessageId?: string;
+  id: string;
+  parentSessionId?: string;
+  pinned: boolean;
+  systemPrompt?: string;
+  title: string;
+  updatedAt: number;
+}
+
+export interface MessageRecord {
+  attachmentIds?: string[];
+  content: string;
+  createdAt: number;
+  fromModel?: string;
+  id: string;
+  parentId?: string;
+  role: 'assistant' | 'system' | 'user';
+  sessionId: string;
+  updatedAt: number;
+}
+
+export interface AttachmentRecord {
+  blob: Blob;
+  createdAt: number;
+  id: string;
+  mime: string;
+  name: string;
+  size: number;
+}
+
+export interface MelodySettings {
+  id: 'app';
+  language: string;
+  model: string;
+  reasoningEffort: ReasoningEffort;
+  sendMode: 'cmdEnter' | 'enter';
+  theme: 'dark' | 'light' | 'system';
+  updatedAt: number;
+}
+
+export interface ModelCard { id: string }

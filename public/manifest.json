@@ -1,0 +1,12 @@
+{
+  "name": "Melody",
+  "short_name": "Melody",
+  "description": "A private AI chat workspace powered by llm-gateway.",
+  "id": "melody",
+  "start_url": "/chat",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d0d12",
+  "theme_color": "#6d5dfc",
+  "icons": [{"src":"/icons/melody.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}

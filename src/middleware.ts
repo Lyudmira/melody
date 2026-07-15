@@ -1,0 +1,17 @@
+import { NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+
+export default auth((request) => {
+  const path = request.nextUrl.pathname;
+  if (path.startsWith('/api/auth') || path === '/login' || path.startsWith('/icons/') || path === '/manifest.json') {
+    return NextResponse.next();
+  }
+  if (!request.auth) {
+    const url = new URL('/login', request.nextUrl);
+    url.searchParams.set('callbackUrl', `${path}${request.nextUrl.search}`);
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
+});
+
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico|sw.js|workbox-.*\\.js).*)'] };
