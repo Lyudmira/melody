@@ -14,3 +14,5 @@
 .assistant .messageBody:has(.htmlPreview){width:100%;max-width:min(780px,calc(100% - 40px))}.assistant .messageBody:has(.htmlPreview) .bubble{width:100%;max-width:100%}@media(max-width:760px){.assistant .messageBody:has(.htmlPreview){max-width:100%}}
 
 .htmlResponse{display:grid;gap:18px}.htmlPreamble{line-height:1.78}.htmlPreamble p{margin:0 0 1em}.htmlPreamble p:last-child{margin-bottom:0}.htmlPreviewPreparingMessage{color:var(--muted);font-size:13px;padding:4px 0}.htmlPreview:has(.htmlPreviewPreparing){border-color:transparent;background:transparent}.htmlPreviewPreparing>div{padding:4px 0}
+
+.settingToggle{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border-radius:14px;background:var(--soft)}.settingToggle input{width:auto;margin-top:3px}.settingToggle span{display:grid;gap:2px}.settingToggle small{color:var(--muted);font-size:12px;font-weight:400}

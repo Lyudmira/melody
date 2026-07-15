@@ -44,3 +44,5 @@ export const getPreambleGatewayConfig = () => {
     model: 'gpt-5.4-mini',
   };
 };
+
+export const getGeminiSourceGatewayConfig = () => getHtmlGatewayConfig();

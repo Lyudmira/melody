@@ -37,3 +37,4 @@ const streamCompletion = async ({ body, endpoint, onText, signal }: {
 export const streamChat = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/chat' });
 export const streamHtml = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/html' });
 export const streamPreamble = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/preamble' });
+export const streamSource = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/source' });

@@ -1,0 +1,26 @@
+import { auth } from '@/lib/auth';
+import { getGeminiSourceGatewayConfig } from '@/lib/config';
+
+export const runtime = 'nodejs';
+
+interface SourceBody { messages?: unknown }
+
+export const POST = auth(async (request) => {
+  if (!request.auth) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  let body: SourceBody;
+  try { body = (await request.json()) as SourceBody; } catch { return Response.json({ error: 'Invalid JSON body' }, { status: 400 }); }
+  if (!Array.isArray(body.messages) || body.messages.length === 0) return Response.json({ error: 'Messages are required' }, { status: 400 });
+  const messages = body.messages.filter((message): message is { content: string; role: 'assistant' | 'system' | 'user' } => {
+    if (!message || typeof message !== 'object') return false;
+    const value = message as { content?: unknown; role?: unknown };
+    return typeof value.content === 'string' && ['assistant', 'system', 'user'].includes(String(value.role));
+  });
+  if (messages.length !== body.messages.length) return Response.json({ error: 'Invalid messages' }, { status: 400 });
+  const config = getGeminiSourceGatewayConfig();
+  const upstream = await fetch(`${config.baseURL}/chat/completions`, {
+    body: JSON.stringify({ messages, model: config.model, stream: true }),
+    headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
+    method: 'POST', signal: request.signal,
+  });
+  return new Response(upstream.body, { headers: { 'Cache-Control': 'no-cache', 'Content-Type': upstream.headers.get('content-type') || 'text/event-stream' }, status: upstream.status });
+});

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { streamChat, streamHtml, streamPreamble } from './stream';
+import { streamChat, streamHtml, streamPreamble, streamSource } from './stream';
 
 const encode = (value: string) => new TextEncoder().encode(value);
 
@@ -52,6 +52,15 @@ describe('streamChat', () => {
 
     expect(output.join('')).toBe('```html\n<html></html>\n```');
     expect(fetchMock).toHaveBeenCalledWith('/api/html', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('streams default formal answers through the Gemini source endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(responseStream('data: {"choices":[{"delta":{"content":"source"}}]}\n\n'), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const output: string[] = [];
+    await streamSource({ body: { messages: [] }, onText: (text) => output.push(text), signal: new AbortController().signal });
+    expect(output).toEqual(['source']);
+    expect(fetchMock).toHaveBeenCalledWith('/api/source', expect.objectContaining({ method: 'POST' }));
   });
 
   it('streams the preamble through its dedicated endpoint', async () => {

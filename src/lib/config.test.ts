@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getHtmlGatewayConfig, getPreambleGatewayConfig } from './config';
+import { getGeminiSourceGatewayConfig, getHtmlGatewayConfig, getPreambleGatewayConfig } from './config';
 
 describe('getHtmlGatewayConfig', () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -15,6 +15,13 @@ describe('getHtmlGatewayConfig', () => {
       baseURL: 'https://api.muskapi.cc/v1',
       model: 'gemini-3-flash-preview',
     });
+  });
+
+  it('uses the configured Gemini model for default formal answers', () => {
+    vi.stubEnv('GOOGLE_GEMINI_BASE_URL', 'https://api.muskapi.cc');
+    vi.stubEnv('GEMINI_API_KEY', 'secret');
+    vi.stubEnv('GEMINI_MODEL', 'gemini-3-flash-preview');
+    expect(getGeminiSourceGatewayConfig()).toEqual({ apiKey: 'secret', baseURL: 'https://api.muskapi.cc/v1', model: 'gemini-3-flash-preview' });
   });
 
   it('reuses the MuskAPI credential for the fixed mini model', () => {
