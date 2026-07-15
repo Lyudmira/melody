@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Lora } from 'next/font/google';
 import AuthSessionProvider from '@/components/AuthSessionProvider';
+import '@fontsource/noto-music/music-400.css';
 import './globals.css';
 
 const lora = Lora({ subsets: ['latin'], variable: '--font-lora' });
