@@ -4,14 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { SNAPSHOT_INTERVAL } from './constants';
 import HtmlPreviewFrame from './HtmlPreviewFrame';
 import PreparingView from './PreparingView';
-import SourceView from './SourceView';
 import { hasDangerousTail, parsePreviewSnapshot } from './source/parsePreviewSnapshot';
 import { isPreviewReady } from './source/extractHtmlEnvelope';
 import type { GenerationStatus, PreviewSnapshot } from './types';
 
 export default function HtmlPreview({ content, status }: { content: string; status: GenerationStatus }) {
   const streaming = status === 'streaming';
-  const [mode, setMode] = useState<'preview' | 'source'>('preview');
   const [snapshot, setSnapshot] = useState<PreviewSnapshot>();
   const latest = useRef(content);
   const lastCommit = useRef(0);
@@ -29,8 +27,5 @@ export default function HtmlPreview({ content, status }: { content: string; stat
 
   const staticAllowed = status === 'completed' && /<\/html\s*>/i.test(content.slice(-2048));
   const currentSnapshot = snapshot || (typeof DOMParser !== 'undefined' ? parsePreviewSnapshot(content) : undefined);
-  return <div className="htmlPreview">
-    <div className="htmlPreviewToolbar"><span>{streaming ? (ready ? 'Live HTML' : 'Preparing HTML') : staticAllowed ? 'HTML document' : 'Incomplete HTML'}</span><div className="htmlPreviewTabs" role="group" aria-label="HTML display mode"><button aria-pressed={mode === 'preview'} onClick={() => setMode('preview')} type="button">Preview</button><button aria-pressed={mode === 'source'} onClick={() => setMode('source')} type="button">Source</button></div></div>
-    {mode === 'source' ? <SourceView content={content}/> : !ready ? <PreparingView/> : <HtmlPreviewFrame content={content} snapshot={currentSnapshot} streaming={!staticAllowed}/>}
-  </div>;
+  return <div className="htmlPreview">{!ready ? <PreparingView/> : <HtmlPreviewFrame content={content} snapshot={currentSnapshot} streaming={!staticAllowed}/>}</div>;
 }

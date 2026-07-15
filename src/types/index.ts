@@ -29,6 +29,7 @@ export interface MessageRecord {
   fromModel?: string;
   id: string;
   parentId?: string;
+  preamble?: string;
   role: 'assistant' | 'system' | 'user';
   sessionId: string;
   sourceContent?: string;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { streamChat, streamHtml } from './stream';
+import { streamChat, streamHtml, streamPreamble } from './stream';
 
 const encode = (value: string) => new TextEncoder().encode(value);
 
@@ -52,6 +52,15 @@ describe('streamChat', () => {
 
     expect(output.join('')).toBe('```html\n<html></html>\n```');
     expect(fetchMock).toHaveBeenCalledWith('/api/html', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('streams the preamble through its dedicated endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(responseStream('data: {"choices":[{"delta":{"content":"{intro}"}}]}\n\n'), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const output: string[] = [];
+    await streamPreamble({ body: { question: 'q', firstTurn: true }, onText: (text) => output.push(text), signal: new AbortController().signal });
+    expect(output).toEqual(['{intro}']);
+    expect(fetchMock).toHaveBeenCalledWith('/api/preamble', expect.objectContaining({ method: 'POST' }));
   });
 
   it('consumes a final SSE event without a trailing separator', async () => {

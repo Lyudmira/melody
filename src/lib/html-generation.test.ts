@@ -16,8 +16,8 @@ describe('HTML completion request', () => {
   });
 
   it('contains the required visual and MathJax instructions', () => {
-    expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('warm off-white and orange');
-    expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('Lora');
+    expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('米白色和橙色');
+    expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('lora');
     expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('mathjax@3.2.2');
     expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('```html');
   });

@@ -34,3 +34,13 @@ export const getHtmlGatewayConfig = () => {
     model: env.GEMINI_MODEL,
   };
 };
+
+export const getPreambleGatewayConfig = () => {
+  const env = htmlSchema.parse(process.env);
+  const root = env.GOOGLE_GEMINI_BASE_URL.replace(/\/+$/, '').replace(/\/v1$/, '');
+  return {
+    apiKey: env.GEMINI_API_KEY,
+    baseURL: `${root}/v1`,
+    model: 'gpt-5.4-mini',
+  };
+};

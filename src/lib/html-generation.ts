@@ -12,11 +12,8 @@ For all mathematical formulas: You will use MathJax for rendering. Do not forget
 
 - If you generate HTML code, ensure your HTML code is responsive and adapts well to narrow mobile screens.
 - If you generate HTML code, ensure your HTML code is a complete and self-contained HTML code block.
-- Preserve all meaningful information, qualifications, code, formulas, citations, structure, and detail from the input.
-- Default to a warm off-white and orange color palette.
-- Use the Lora font, with a robust serif fallback. You may load Lora from Google Fonts.
 
-VERY IMPORTANT! ALWAYS Enclose your HTML code within a Markdown code block. Include any necessary CSS or JavaScript within the same code block. Output exactly one HTML code block and do not write text before or after it.
+VERY IMPORTANT! ALWAYS Enclose your HTML code within a Markdown code block. Include any necessary CSS or JavaScript within the same code block.
 
 Here is an example of a valid HTML code block:
 
@@ -46,7 +43,10 @@ Here is an example of a valid HTML code block:
     </script>
 </body>
 </html>
-\`\`\``;
+
+\`\`\`
+
+把输入的所有内容按照规范做成好看的html。默认使用米白色和橙色作为主色调，使用lora字体`;
 
 export const MAX_HTML_SOURCE_LENGTH = 2_000_000;
 

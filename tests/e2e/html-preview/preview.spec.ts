@@ -2,9 +2,11 @@
 test('keeps the GPT source stage hidden behind an HTML preparing view', async ({ page }) => {
   await page.goto('/html-preview-test');
   const sourceStage = page.getByTestId('source-stage');
-  await expect(sourceStage).toContainText('Preparing HTML');
-  await expect(sourceStage).toContainText('Generating the source content for the HTML model');
+  await expect(sourceStage).toContainText('这段铺垫语会先出现');
+  await expect(sourceStage).toContainText('Preparing the full answer');
   await expect(sourceStage.locator('pre')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Source' })).toHaveCount(0);
+  await expect(page.getByText('HTML document')).toHaveCount(0);
 });
 
 import { expect, test } from '@playwright/test';

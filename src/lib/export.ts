@@ -58,6 +58,7 @@ export const exportSessionMarkdown = async (db: MelodyDB, session: SessionRecord
   if (session.systemPrompt) output.push('## System prompt', '', session.systemPrompt, '');
   for (const message of messages) {
     const exportedContent = message.role === 'assistant' ? (message.sourceContent || message.content) : message.content;
+    if (message.role === 'assistant' && message.preamble) output.push(message.preamble, '');
     output.push(`## ${message.role[0].toUpperCase()}${message.role.slice(1)}`, '', exportedContent || '', '');
     const names = (message.attachmentIds || []).map((id) => attachments.get(id)?.name).filter(Boolean);
     if (names.length) output.push('Attachments:', '', ...names.map((name) => `- ${name}`), '');
