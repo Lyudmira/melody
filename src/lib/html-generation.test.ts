@@ -15,6 +15,11 @@ describe('HTML completion request', () => {
     });
   });
 
+  it('uses an edited global renderer prompt when provided', () => {
+    const body = buildHtmlCompletionBody('GPT source', 'gemini-3-flash-preview', 'Custom HTML prompt');
+    expect(body.messages[0]).toEqual({ role: 'system', content: 'Custom HTML prompt' });
+  });
+
   it('contains the required visual and MathJax instructions', () => {
     expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('米白色和橙色');
     expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('lora');

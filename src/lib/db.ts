@@ -1,5 +1,8 @@
 import Dexie, { type Table } from 'dexie';
 import type { AttachmentRecord, FolderRecord, MelodySettings, MessageRecord, SessionRecord } from '@/types';
+import { DIRECT_HTML_SYSTEM_PROMPT } from './direct-html-generation';
+import { HTML_GENERATION_SYSTEM_PROMPT } from './html-generation';
+import { SOURCE_GENERATION_SYSTEM_PROMPT } from './source-generation';
 
 const hash = (input: string) => {
   let value = 2166136261;
@@ -34,5 +37,5 @@ export const dateTitle = () => {
 };
 
 export const defaultSettings = (): MelodySettings => ({
-  id: 'app', directHtmlTestMode: false, betterAnswer: false, language: 'en-US', model: 'gpt-5.5', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: Date.now(),
+  id: 'app', directHtmlTestMode: false, betterAnswer: false, directHtmlSystemPrompt: DIRECT_HTML_SYSTEM_PROMPT, htmlSystemPrompt: HTML_GENERATION_SYSTEM_PROMPT, sourceSystemPrompt: SOURCE_GENERATION_SYSTEM_PROMPT, language: 'en-US', model: 'gpt-5.5', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: Date.now(),
 });

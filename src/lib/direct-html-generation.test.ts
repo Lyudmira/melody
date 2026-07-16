@@ -6,5 +6,9 @@ describe('direct HTML generation', () => {
     const messages = [{ role: 'user' as const, content: 'Question' }];
     expect(buildDirectHtmlCompletionBody(messages, 'gemini-3-flash-preview')).toEqual({ messages: [{ role: 'system', content: DIRECT_HTML_SYSTEM_PROMPT }, ...messages], model: 'gemini-3-flash-preview', stream: true });
   });
+  it('uses an edited global prompt when provided', () => {
+    const messages = [{ role: 'user' as const, content: 'Question' }];
+    expect(buildDirectHtmlCompletionBody(messages, 'gemini-3-flash-preview', 'Custom direct prompt').messages[0]).toEqual({ role: 'system', content: 'Custom direct prompt' });
+  });
   it('asks for a deep answer rather than reformatting input', () => { expect(DIRECT_HTML_SYSTEM_PROMPT).toContain('answer the user'); expect(DIRECT_HTML_SYSTEM_PROMPT).toContain('do not merely reformat'); });
 });

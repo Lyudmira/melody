@@ -1,10 +1,10 @@
 import { auth } from '@/lib/auth';
 import { getGeminiSourceGatewayConfig } from '@/lib/config';
-import { buildSourceCompletionBody } from '@/lib/source-generation';
+import { buildSourceCompletionBody, SOURCE_GENERATION_SYSTEM_PROMPT } from '@/lib/source-generation';
 
 export const runtime = 'nodejs';
 
-interface SourceBody { messages?: unknown }
+interface SourceBody { messages?: unknown; systemPrompt?: unknown }
 
 export const POST = auth(async (request) => {
   if (!request.auth) return Response.json({ error: 'Unauthorized' }, { status: 401 });
@@ -17,9 +17,11 @@ export const POST = auth(async (request) => {
     return typeof value.content === 'string' && ['assistant', 'system', 'user'].includes(String(value.role));
   });
   if (messages.length !== body.messages.length) return Response.json({ error: 'Invalid messages' }, { status: 400 });
+  if (body.systemPrompt !== undefined && typeof body.systemPrompt !== 'string') return Response.json({ error: 'Invalid system prompt' }, { status: 400 });
   const config = getGeminiSourceGatewayConfig();
+  const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : SOURCE_GENERATION_SYSTEM_PROMPT;
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {
-    body: JSON.stringify(buildSourceCompletionBody(messages, config.model)),
+    body: JSON.stringify(buildSourceCompletionBody(messages, config.model, systemPrompt)),
     headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
     method: 'POST', signal: request.signal,
   });

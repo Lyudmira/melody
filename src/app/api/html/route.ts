@@ -1,10 +1,10 @@
 import { auth } from '@/lib/auth';
 import { getHtmlGatewayConfig } from '@/lib/config';
-import { buildHtmlCompletionBody, MAX_HTML_SOURCE_LENGTH } from '@/lib/html-generation';
+import { buildHtmlCompletionBody, HTML_GENERATION_SYSTEM_PROMPT, MAX_HTML_SOURCE_LENGTH } from '@/lib/html-generation';
 
 export const runtime = 'nodejs';
 
-interface HtmlBody { content?: unknown }
+interface HtmlBody { content?: unknown; systemPrompt?: unknown }
 
 export const POST = auth(async (request) => {
   if (!request.auth) return Response.json({ error: 'Unauthorized' }, { status: 401 });
@@ -22,9 +22,13 @@ export const POST = auth(async (request) => {
     return Response.json({ error: 'GPT source content is too large' }, { status: 413 });
   }
 
+  if (body.systemPrompt !== undefined && typeof body.systemPrompt !== 'string') {
+    return Response.json({ error: 'Invalid system prompt' }, { status: 400 });
+  }
   const config = getHtmlGatewayConfig();
+  const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : HTML_GENERATION_SYSTEM_PROMPT;
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {
-    body: JSON.stringify(buildHtmlCompletionBody(body.content, config.model)),
+    body: JSON.stringify(buildHtmlCompletionBody(body.content, config.model, systemPrompt)),
     headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
     method: 'POST',
     signal: request.signal,

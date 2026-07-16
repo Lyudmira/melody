@@ -50,9 +50,9 @@ Here is an example of a valid HTML code block:
 
 export const MAX_HTML_SOURCE_LENGTH = 2_000_000;
 
-export const buildHtmlCompletionBody = (content: string, model: string) => ({
+export const buildHtmlCompletionBody = (content: string, model: string, systemPrompt = HTML_GENERATION_SYSTEM_PROMPT) => ({
   messages: [
-    { role: 'system' as const, content: HTML_GENERATION_SYSTEM_PROMPT },
+    { role: 'system' as const, content: systemPrompt },
     { role: 'user' as const, content },
   ],
   model,

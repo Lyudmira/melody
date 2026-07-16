@@ -49,6 +49,9 @@ export interface MelodySettings {
   id: 'app';
   directHtmlTestMode?: boolean;
   betterAnswer?: boolean;
+  directHtmlSystemPrompt?: string;
+  htmlSystemPrompt?: string;
+  sourceSystemPrompt?: string;
   language: string;
   model: string;
   reasoningEffort: ReasoningEffort;

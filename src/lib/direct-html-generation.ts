@@ -11,4 +11,4 @@ Ensure the document adapts well to narrow mobile screens. Include all necessary 
 
 VERY IMPORTANT! Enclose the complete HTML document within exactly one Markdown code block beginning with \`\`\`html and ending with \`\`\`. Do not output any text before or after the code block.`;
 
-export const buildDirectHtmlCompletionBody = (messages: Array<{ content: string; role: 'assistant' | 'system' | 'user' }>, model: string) => ({ messages: [{ role: 'system' as const, content: DIRECT_HTML_SYSTEM_PROMPT }, ...messages], model, stream: true });
+export const buildDirectHtmlCompletionBody = (messages: Array<{ content: string; role: 'assistant' | 'system' | 'user' }>, model: string, systemPrompt = DIRECT_HTML_SYSTEM_PROMPT) => ({ messages: [{ role: 'system' as const, content: systemPrompt }, ...messages], model, stream: true });

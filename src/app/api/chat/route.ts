@@ -9,6 +9,7 @@ interface ChatBody {
   messages: Array<{ content: string; role: 'assistant' | 'system' | 'user' }>;
   model: string;
   reasoningEffort: ReasoningEffort;
+  systemPrompt?: string;
   webSearch?: boolean;
 }
 
@@ -22,7 +23,10 @@ export const POST = auth(async (request) => {
   if (!['low', 'medium', 'high'].includes(body.reasoningEffort)) {
     return Response.json({ error: 'Invalid reasoning effort' }, { status: 400 });
   }
-  let messages = body.messages;
+  if (body.systemPrompt !== undefined && typeof body.systemPrompt !== 'string') {
+    return Response.json({ error: 'Invalid system prompt' }, { status: 400 });
+  }
+  let messages = body.systemPrompt === undefined ? body.messages : [{ role: 'system' as const, content: body.systemPrompt }, ...body.messages];
   if (body.webSearch) {
     const query = [...body.messages].reverse().find((message) => message.role === 'user')?.content.trim();
     if (!query) return Response.json({ error: 'A user query is required for web search' }, { status: 400 });
