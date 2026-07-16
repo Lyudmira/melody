@@ -11,3 +11,4 @@ public/workbox-*.js
 coverage
 playwright-report
 test-results
+.env.admin.local

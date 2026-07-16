@@ -2,7 +2,7 @@
   "name": "melody",
   "version": "0.0.1",
   "private": true,
-  "description": "Melody private AI chat workspace",
+  "description": "Melody knowledge and language learning flow",
   "scripts": {
     "dev": "next dev -p 3010",
     "build": "next build",

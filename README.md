@@ -1,24 +1,24 @@
 # Melody
 
-Melody is a private AI chat workspace backed by one `llm-gateway` gateway.
+Melody is a knowledge and language learning product built around a continuous reading flow. It uses model gateways to turn questions and connected ideas into rich, navigable explanations.
 
 ## Included
 
 - Built-in administrator login, with optional GitHub or Authentik login
 - Account-isolated local conversation and attachment storage
-- Responsive desktop and mobile chat with installable PWA support
-- Conversations, folders, search, pinning, favorites, avatars, and system prompts
-- Conversation forks and edit-as-branch workflows
+- Responsive desktop and mobile knowledge exploration with installable PWA support
+- Topics, folders, search, pinning, favorites, avatars, and configurable prompts
+- Topic forks and edit-as-branch exploration workflows
 - Per-message web search
 - Local attachments up to 25 MB per file and 20 images per message
 - ZIP backup and restore with original attachment binaries
 - Sandboxed streaming HTML rendering for every assistant response
-- Markdown conversation export using the preserved source response
+- Markdown topic export using the preserved source response
 - English, Simplified Chinese, and Traditional Chinese interface support
 
 ## Environment
 
-Copy `.env.example` to `.env.local`. Configure `NEXT_AUTH_SECRET` and the built-in administrator credentials. GitHub and Authentik remain optional. Configure the private model gateway:
+Copy `.env.example` to `.env.local`. Configure `NEXT_AUTH_SECRET` and the built-in administrator credentials. Google, GitHub, and Authentik remain optional. Configure the server-side model gateway:
 
 ```dotenv
 LLM_GATEWAY_BASE_URL=http://127.0.0.1:3000/v1

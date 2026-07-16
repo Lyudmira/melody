@@ -7,9 +7,10 @@ interface LoginButtonsProps {
   admin: boolean;
   authentik: boolean;
   github: boolean;
+  google: boolean;
 }
 
-export default function LoginButtons({ admin, authentik, github }: LoginButtonsProps) {
+export default function LoginButtons({ admin, authentik, github, google }: LoginButtonsProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -31,8 +32,8 @@ export default function LoginButtons({ admin, authentik, github }: LoginButtonsP
     window.location.href = '/chat';
   };
 
-  if (!admin && !authentik && !github) {
-    return <p className="error">Configure the Melody administrator, GitHub, or Authentik before starting Melody.</p>;
+  if (!admin && !authentik && !github && !google) {
+    return <p className="error">No sign-in provider is configured for this page.</p>;
   }
 
   return (
@@ -47,7 +48,8 @@ export default function LoginButtons({ admin, authentik, github }: LoginButtonsP
           </button>
         </form>
       )}
-      {(github || authentik) && admin && <div style={{ borderTop: '1px solid var(--border)' }} />}
+      {(google || github || authentik) && admin && <div style={{ borderTop: '1px solid var(--border)' }} />}
+      {google && <button className="button" onClick={() => signIn('google', { callbackUrl: '/chat' })}>Continue with Google</button>}
       {github && <button className="button" onClick={() => signIn('github', { callbackUrl: '/chat' })}>Continue with GitHub</button>}
       {authentik && <button className="button" onClick={() => signIn('authentik', { callbackUrl: '/chat' })}>Continue with Authentik</button>}
     </div>

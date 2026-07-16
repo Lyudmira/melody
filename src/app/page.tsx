@@ -1,2 +1,5 @@
-import { redirect } from 'next/navigation';
-export default function Page(){redirect('/chat')}
+import HomePage from './HomePage';
+
+export default function Page() {
+  return <HomePage />;
+}

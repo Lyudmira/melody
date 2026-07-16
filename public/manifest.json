@@ -1,12 +1,12 @@
 {
   "name": "Melody",
   "short_name": "Melody",
-  "description": "A private AI chat workspace powered by llm-gateway.",
+  "description": "A continuous reading flow for learning knowledge and new languages.",
   "id": "melody",
-  "start_url": "/chat",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0d0d12",
-  "theme_color": "#6d5dfc",
-  "icons": [{"src":"/melody-bass-clef.png","sizes":"1064x1064","type":"image/png","purpose":"any maskable"}]
+  "background_color": "#f5f3ee",
+  "theme_color": "#27231e",
+  "icons": [{"src":"/icons/melody-bass-clef.png","sizes":"1064x1064","type":"image/png","purpose":"any maskable"}]
 }

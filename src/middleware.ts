@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth';
 
 export default auth((request) => {
   const path = request.nextUrl.pathname;
-  if (path.startsWith('/api/auth') || path === '/login' || (process.env.NODE_ENV !== 'production' && path === '/html-preview-test') || path.startsWith('/icons/') || path === '/manifest.json') {
+  if (path.startsWith('/api/auth') || path === '/' || path.startsWith('/login') || (process.env.NODE_ENV !== 'production' && path === '/html-preview-test') || path.startsWith('/icons/') || path === '/manifest.json' || path === '/melody-bass-clef.png') {
     return NextResponse.next();
   }
   if (!request.auth) {
