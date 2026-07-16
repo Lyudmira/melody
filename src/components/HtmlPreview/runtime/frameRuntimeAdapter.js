@@ -3,6 +3,30 @@
   var latestSequence = -1;
   var dirtyControls = new WeakSet();
   var seenIds = new Map();
+  var typesetTimer = null;
+  var typesetRunning = false;
+  var typesetPending = false;
+
+  function runTypeset() {
+    typesetTimer = null;
+    if (!window.MathJax || typeof window.MathJax.typesetPromise !== 'function') { typesetPending = true; return; }
+    if (typesetRunning) { typesetPending = true; return; }
+    typesetRunning = true;
+    typesetPending = false;
+    try { if (typeof window.MathJax.typesetClear === 'function') window.MathJax.typesetClear([document.body]); } catch (_) {}
+    Promise.resolve(window.MathJax.typesetPromise([document.body])).catch(function () {}).finally(function () {
+      typesetRunning = false;
+      if (typesetPending) scheduleTypeset();
+    });
+  }
+
+  function scheduleTypeset() {
+    typesetPending = true;
+    if (typesetTimer !== null) clearTimeout(typesetTimer);
+    typesetTimer = setTimeout(runTypeset, 120);
+  }
+
+  window.__MELODY_MATHJAX_READY__ = function () { if (typesetPending) scheduleTypeset(); };
 
   document.addEventListener('input', function (event) { if (event.target instanceof Element) dirtyControls.add(event.target); }, true);
   document.addEventListener('change', function (event) { if (event.target instanceof Element) dirtyControls.add(event.target); }, true);
@@ -44,6 +68,7 @@
       restoreFocus: true,
       callbacks: { beforeNodeMorphed: function (oldNode, newNode) { copyRuntimeState(oldNode, newNode); if (permanent(oldNode, newNode)) return false; } }
     });
+    scheduleTypeset();
   }
 
   window.addEventListener('message', function (event) {

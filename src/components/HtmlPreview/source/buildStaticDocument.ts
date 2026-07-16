@@ -4,12 +4,20 @@ import { inlineScript } from './escapeInlineScript';
 import { rewriteExternalResources } from './rewriteExternalResources';
 
 const baseTagPattern = /<base\b[^>]*>/i;
+const mathJaxScriptPattern = /<script\b[^>]*\bsrc=["'][^"']*mathjax[^"']*["'][^>]*>/i;
+const texPattern = /(?:\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/;
+const mathJaxConfig = `window.MathJax=Object.assign({},window.MathJax||{},{tex:Object.assign({},window.MathJax&&window.MathJax.tex||{},{inlineMath:[['$','$'],['\\\(','\\\)']],displayMath:[['$$','$$'],['\\\[','\\\]']],processEscapes:true})});`;
+const mathJaxLoader = '<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>';
+
+const mathJaxBootstrap = (content: string) => texPattern.test(content)
+  ? `${inlineScript(mathJaxConfig)}${mathJaxScriptPattern.test(content) ? '' : mathJaxLoader}`
+  : '';
 
 export const buildStaticDocument = ({ background, content, darkMode = false, frameId, nonce }: { background?: string; content: string; darkMode?: boolean; frameId: string; nonce: string }) => {
   const withoutBase = rewriteExternalResources(content).replace(baseTagPattern, '');
   const config = `window.__MELODY_PREVIEW_CONFIG__=${JSON.stringify({ errorType: FRAME_ERROR, frameId, heightType: FRAME_HEIGHT, nonce })};`;
   const dark = darkMode ? 'html{filter:invert(.9) hue-rotate(180deg);background:#fff}img,picture,video,canvas{filter:invert(1) hue-rotate(180deg)}' : '';
-  const injected = `<base href="about:blank"><style>html,body{margin:0;padding:0;${background ? `background:${background};` : ''}color-scheme:light dark}${dark}</style>${inlineScript(config)}${inlineScript(STORAGE_SHIM_SOURCE)}${inlineScript(AUTO_HEIGHT_SOURCE)}`;
+  const injected = `<base href="about:blank"><style>html,body{margin:0;padding:0;${background ? `background:${background};` : ''}color-scheme:light dark}${dark}</style>${inlineScript(config)}${inlineScript(STORAGE_SHIM_SOURCE)}${inlineScript(AUTO_HEIGHT_SOURCE)}${mathJaxBootstrap(withoutBase)}`;
   const head = withoutBase.match(/<head\b[^>]*>/i);
   if (head?.index !== undefined) {
     const index = head.index + head[0].length;
