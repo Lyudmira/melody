@@ -59,7 +59,7 @@ export default function HomePage() {
   const text = copy[locale];
 
   return (
-    <main className="publicHome">
+    <main className="publicHome dark">
       <nav className="publicNav" aria-label="Primary navigation">
         <a className="publicBrand" href="/">
           <img alt="" className="publicBrandMark melodyClefImage" src="/icons/melody-bass-clef.png" />

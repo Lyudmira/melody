@@ -6,7 +6,7 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f5f3ee",
-  "theme_color": "#27231e",
+  "background_color": "#3a2e26",
+  "theme_color": "#3a2e26",
   "icons": [{"src":"/icons/melody-bass-clef.png","sizes":"1064x1064","type":"image/png","purpose":"any maskable"}]
 }

@@ -1,4 +1,7 @@
+import type { Viewport } from 'next';
 import HomePage from './HomePage';
+
+export const viewport: Viewport = { colorScheme: 'dark', themeColor: '#3a2e26' };
 
 export default function Page() {
   return <HomePage />;
