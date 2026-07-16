@@ -2,7 +2,7 @@ import type { Viewport } from 'next';
 import { configuredAuthProviders } from '@/lib/auth';
 import LoginButtons from '../LoginButtons';
 
-export const viewport: Viewport = { colorScheme: 'dark', themeColor: '#3a2e26' };
+export const viewport: Viewport = { colorScheme: 'dark', themeColor: '#27231e' };
 
 export default function AdminLogin() {
   return (
