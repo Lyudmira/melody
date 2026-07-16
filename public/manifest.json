@@ -8,5 +8,5 @@
   "display": "standalone",
   "background_color": "#0d0d12",
   "theme_color": "#6d5dfc",
-  "icons": [{"src":"/icons/melody.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "icons": [{"src":"/melody-bass-clef.png","sizes":"1064x1064","type":"image/png","purpose":"any maskable"}]
 }
