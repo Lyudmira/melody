@@ -21,7 +21,7 @@
 
 .musicAvatar{font-family:'Noto Music','Bravura Text','Segoe UI Symbol',serif;line-height:1}.sessionAvatar{display:inline-grid;place-items:center;width:22px;min-width:22px;font-size:19px}.musicAvatar[data-avatar='𝄞']{font-size:.82em}.musicAvatar[data-avatar='𝄢']{font-size:1.12em;transform:translate(1px,1px)}.brandMark.musicAvatar,.companionGlyph.musicAvatar,.loginMark.musicAvatar{font-size:23px}.assistantMark.musicAvatar{font-size:17px}.avatarPresets .musicAvatar[data-avatar='𝄞']{font-size:18px}.avatarPresets .musicAvatar[data-avatar='𝄢']{font-size:25px}
 
-.melodyClefImage{display:block;object-fit:contain;background:#f0ede6;color:transparent}
+.melodyClefImage{display:block;object-fit:contain;background:#f0ede6;color:transparent}.sidebarAccount{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--border)}.sidebarAccountAvatar,.sidebarAccountFallback{width:36px;height:36px;min-width:36px;border-radius:50%}.sidebarAccountAvatar{display:block;object-fit:cover}.sidebarAccountFallback{display:grid;place-items:center;background:var(--accent);color:var(--panel);font-weight:650}.sidebarAccountIdentity{min-width:0;flex:1}.sidebarAccountIdentity strong,.sidebarAccountIdentity small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sidebarAccountIdentity strong{font-size:13px}.sidebarAccountIdentity small{margin-top:2px;color:var(--muted);font-size:11px}
 
 
 /* Public knowledge-flow homepage */
