@@ -8,6 +8,10 @@ import { z } from 'zod';
 const providers = [];
 const adminUsername = process.env.MELODY_ADMIN_USERNAME?.trim();
 const adminPassword = process.env.MELODY_ADMIN_PASSWORD;
+const githubClientId = process.env.AUTH_GITHUB_ID || process.env.GITHUB_CLIENT_ID;
+const githubClientSecret = process.env.AUTH_GITHUB_SECRET || process.env.GITHUB_CLIENT_SECRET;
+const googleClientId = process.env.AUTH_GOOGLE_ID || process.env.GOOGLE_CLIENT_ID;
+const googleClientSecret = process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET;
 
 const safeEqual = async (left: string, right: string) => {
   const encoder = new TextEncoder();
@@ -43,11 +47,11 @@ if (adminUsername && adminPassword) {
     name: 'Melody Admin',
   }));
 }
-if (process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET) {
-  providers.push(GitHub({ clientId: process.env.GITHUB_CLIENT_ID, clientSecret: process.env.GITHUB_CLIENT_SECRET }));
+if (githubClientId && githubClientSecret) {
+  providers.push(GitHub({ clientId: githubClientId, clientSecret: githubClientSecret }));
 }
-if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
-  providers.push(Google({ clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET }));
+if (googleClientId && googleClientSecret) {
+  providers.push(Google({ clientId: googleClientId, clientSecret: googleClientSecret }));
 }
 if (process.env.AUTHENTIK_CLIENT_ID && process.env.AUTHENTIK_CLIENT_SECRET && process.env.AUTHENTIK_ISSUER) {
   providers.push(Authentik({
@@ -60,8 +64,8 @@ if (process.env.AUTHENTIK_CLIENT_ID && process.env.AUTHENTIK_CLIENT_SECRET && pr
 export const configuredAuthProviders = {
   admin: !!(adminUsername && adminPassword),
   authentik: !!(process.env.AUTHENTIK_CLIENT_ID && process.env.AUTHENTIK_CLIENT_SECRET && process.env.AUTHENTIK_ISSUER),
-  github: !!(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
-  google: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+  github: !!(githubClientId && githubClientSecret),
+  google: !!(googleClientId && googleClientSecret),
 };
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
