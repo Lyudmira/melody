@@ -1,12 +1,13 @@
 import type { Viewport } from 'next';
 import { configuredAuthProviders } from '@/lib/auth';
 import LoginButtons from './LoginButtons';
+import LoginShell from './LoginShell';
 
 export const viewport: Viewport = { colorScheme: 'dark', themeColor: '#3a2e26' };
 
 export default function Login() {
   return (
-    <main className="login dark publicLoginTheme">
+    <LoginShell>
       <section className="loginIntro">
         <a className="loginBrand" href="/"><img alt="" className="loginMark melodyClefImage" src="/icons/melody-bass-clef.png"/><span>Melody</span></a>
         <h1>Follow an idea.<br/>Find the next one.</h1>
@@ -17,6 +18,6 @@ export default function Login() {
         <div className="loginCardHeader"><span>Welcome back</span></div>
         <LoginButtons admin={false} authentik={configuredAuthProviders.authentik} github={configuredAuthProviders.github} google={configuredAuthProviders.google}/>
       </section>
-    </main>
+    </LoginShell>
   );
 }
