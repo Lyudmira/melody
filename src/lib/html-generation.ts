@@ -46,7 +46,7 @@ Here is an example of a valid HTML code block:
 
 \`\`\`
 
-把输入的所有内容按照规范做成好看的html。默认使用米白色和橙色作为主色调，使用lora字体`;
+Turn all of the input content into attractive HTML according to the guidelines. By default, use off-white and orange as the primary color palette and use the Lora font.`;
 
 export const MAX_HTML_SOURCE_LENGTH = 2_000_000;
 

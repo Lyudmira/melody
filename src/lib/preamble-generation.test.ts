@@ -11,15 +11,17 @@ describe('preamble generation', () => {
   it('uses a separate prompt without title instructions after the first turn', () => {
     const body = buildPreambleCompletionBody('Follow-up', false, 'gpt-5.4-mini');
     expect(body.messages).toEqual([{ role: 'system', content: PREAMBLE_SYSTEM_PROMPT }, { role: 'user', content: 'Follow-up' }]);
-    expect(PREAMBLE_SYSTEM_PROMPT).not.toContain('标题');
-    expect(PREAMBLE_SYSTEM_PROMPT).not.toContain('结构前后');
-    expect(FIRST_TURN_PREAMBLE_SYSTEM_PROMPT).not.toContain('结构前后');
-    expect(FIRST_TURN_PREAMBLE_SYSTEM_PROMPT).toContain('第二个{}');
-    expect(PREAMBLE_SYSTEM_PROMPT).toContain('一个短短的序章');
-    expect(PREAMBLE_SYSTEM_PROMPT).toContain('不要透露那个模型会做什么');
+    expect(PREAMBLE_SYSTEM_PROMPT).not.toContain('title');
+    expect(PREAMBLE_SYSTEM_PROMPT).not.toContain('before or after the structure');
+    expect(FIRST_TURN_PREAMBLE_SYSTEM_PROMPT).not.toContain('before or after the structure');
+    expect(FIRST_TURN_PREAMBLE_SYSTEM_PROMPT).toContain('a second pair of {}');
+    expect(FIRST_TURN_PREAMBLE_SYSTEM_PROMPT).toContain('output an empty first pair of {}, followed by the title inside the second pair of {}');
+    expect(PREAMBLE_SYSTEM_PROMPT).toContain('a short prologue');
+    expect(PREAMBLE_SYSTEM_PROMPT).toContain('Do not reveal what that model will do');
   });
   it('streams the first brace before completion', () => expect(parsePreambleEnvelope('noise{铺垫内容', true)).toEqual({ preamble: '铺垫内容' }));
   it('extracts a valid first-turn title', () => expect(parsePreambleEnvelope('{铺垫内容}{完整回答标题}', true)).toEqual({ preamble: '铺垫内容', title: '完整回答标题' }));
+  it('extracts only a title when the first-turn introduction is empty', () => expect(parsePreambleEnvelope('{}{Short greeting}', true)).toEqual({ preamble: '', title: 'Short greeting' }));
   it('ignores title on later turns', () => expect(parsePreambleEnvelope('{铺垫内容}{完整回答标题}', false)).toEqual({ preamble: '铺垫内容' }));
   it('accepts any non-empty title', () => expect(parsePreambleEnvelope('{铺垫内容}{短}', true)).toEqual({ preamble: '铺垫内容', title: '短' }));
 });
