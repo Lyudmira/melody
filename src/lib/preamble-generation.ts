@@ -10,9 +10,9 @@ Place the introductory text inside the first pair of {}. Do not use curly braces
 
 export const MAX_PREAMBLE_QUESTION_LENGTH = 200_000;
 
-export const buildPreambleCompletionBody = (question: string, firstTurn: boolean, model: string) => ({
+export const buildPreambleCompletionBody = (question: string, firstTurn: boolean, model: string, systemPrompt = firstTurn ? FIRST_TURN_PREAMBLE_SYSTEM_PROMPT : PREAMBLE_SYSTEM_PROMPT) => ({
   messages: [
-    { role: 'system' as const, content: firstTurn ? FIRST_TURN_PREAMBLE_SYSTEM_PROMPT : PREAMBLE_SYSTEM_PROMPT },
+    { role: 'system' as const, content: systemPrompt },
     { role: 'user' as const, content: question },
   ],
   model,

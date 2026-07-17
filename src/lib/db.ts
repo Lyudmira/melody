@@ -37,5 +37,5 @@ export const dateTitle = () => {
 };
 
 export const defaultSettings = (): MelodySettings => ({
-  id: 'app', directHtmlTestMode: false, betterAnswer: false, directHtmlSystemPrompt: DIRECT_HTML_SYSTEM_PROMPT, htmlSystemPrompt: HTML_GENERATION_SYSTEM_PROMPT, sourceSystemPrompt: SOURCE_GENERATION_SYSTEM_PROMPT, language: 'en-US', model: 'gpt-5.5', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: Date.now(),
+  id: 'app', directHtmlTestMode: false, betterAnswer: false, directHtmlSystemPrompt: DIRECT_HTML_SYSTEM_PROMPT, htmlSystemPrompt: HTML_GENERATION_SYSTEM_PROMPT, sourceSystemPrompt: SOURCE_GENERATION_SYSTEM_PROMPT, onboardingCompleted: false, learningInterests: [], learningGoal: '', primaryLanguage: '', fluentLanguages: [], learningLanguages: [], language: 'en-US', model: 'gpt-5.5', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: Date.now(),
 });

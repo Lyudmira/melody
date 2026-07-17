@@ -8,6 +8,9 @@ describe('preamble generation', () => {
       model: 'gpt-5.4-mini', reasoning_effort: 'none', store: false, stream: true,
     });
   });
+  it('uses an appended learner profile prompt when provided', () => {
+    expect(buildPreambleCompletionBody('Question', true, 'gpt-5.4-mini', 'Custom profile prompt').messages[0]).toEqual({ role: 'system', content: 'Custom profile prompt' });
+  });
   it('uses a separate prompt without title instructions after the first turn', () => {
     const body = buildPreambleCompletionBody('Follow-up', false, 'gpt-5.4-mini');
     expect(body.messages).toEqual([{ role: 'system', content: PREAMBLE_SYSTEM_PROMPT }, { role: 'user', content: 'Follow-up' }]);

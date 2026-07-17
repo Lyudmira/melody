@@ -9,7 +9,7 @@ const validBackup = () => ({
     { content: 'Answer', createdAt: 2, id: 'message-2', parentId: 'message-1', role: 'assistant', sessionId: 'session-1', updatedAt: 2 },
   ],
   sessions: [{ createdAt: 1, favorite: false, folderId: 'folder-1', id: 'session-1', parentSessionId: undefined as string | undefined, pinned: false, title: 'Conversation', updatedAt: 2 }],
-  settings: { id: 'app', language: 'en-US', model: 'gpt-5.5', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: 1 },
+  settings: { fluentLanguages: ['English'], id: 'app', language: 'en-US', learningGoal: 'Learn history', learningInterests: ['History'], learningLanguages: ['Français'], model: 'gpt-5.5', onboardingCompleted: true, primaryLanguage: 'English', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: 1 },
 });
 
 describe('parseBackupData', () => {

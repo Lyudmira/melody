@@ -52,6 +52,12 @@ export interface MelodySettings {
   directHtmlSystemPrompt?: string;
   htmlSystemPrompt?: string;
   sourceSystemPrompt?: string;
+  onboardingCompleted?: boolean;
+  learningInterests?: string[];
+  learningGoal?: string;
+  primaryLanguage?: string;
+  fluentLanguages?: string[];
+  learningLanguages?: string[];
   language: string;
   model: string;
   reasoningEffort: ReasoningEffort;
