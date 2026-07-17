@@ -9,9 +9,12 @@ export const extractHtmlEnvelope = (content: string): HtmlEnvelope => {
   const candidate = withoutBom.slice(leadingWhitespace.length);
   if (directPattern.test(candidate)) return { detected: true, html: candidate, kind: 'direct' };
 
-  const openingFence = candidate.match(fencedPattern);
+  const firstFenceIndex = candidate.slice(0, 1024).indexOf('```');
+  if (firstFenceIndex < 0) return { detected: false, html: content, kind: null };
+  const fencedCandidate = candidate.slice(firstFenceIndex);
+  const openingFence = fencedCandidate.match(fencedPattern);
   if (!openingFence) return { detected: false, html: content, kind: null };
-  let html = candidate.slice(openingFence[0].length);
+  let html = fencedCandidate.slice(openingFence[0].length);
   const closingFence = html.match(/\r?\n```[ \t]*$/);
   if (closingFence?.index !== undefined) html = html.slice(0, closingFence.index);
   return { detected: true, html, kind: 'fenced' };
