@@ -29,6 +29,7 @@ describe('streamChat', () => {
       body: { messages: [] },
       onText: (text) => output.push(text),
       signal: new AbortController().signal,
+      token: 'test-token',
     });
 
     expect(output).toEqual(['Hello', ' world']);
@@ -48,6 +49,7 @@ describe('streamChat', () => {
       body: { content: 'source' },
       onText: (text) => output.push(text),
       signal: new AbortController().signal,
+      token: 'test-token',
     });
 
     expect(output.join('')).toBe('```html\n<html></html>\n```');
@@ -57,7 +59,7 @@ describe('streamChat', () => {
   it('streams direct HTML test answers through the dedicated endpoint', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(responseStream('data: {"choices":[{"delta":{"content":"html"}}]}\n\n'), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock); const output: string[] = [];
-    await streamDirectHtml({ body: { messages: [] }, onText: (text) => output.push(text), signal: new AbortController().signal });
+    await streamDirectHtml({ body: { messages: [] }, onText: (text) => output.push(text), signal: new AbortController().signal, token: 'test-token' });
     expect(output).toEqual(['html']); expect(fetchMock).toHaveBeenCalledWith('/api/direct-html', expect.objectContaining({ method: 'POST' }));
   });
 
@@ -65,7 +67,7 @@ describe('streamChat', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(responseStream('data: {"choices":[{"delta":{"content":"source"}}]}\n\n'), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const output: string[] = [];
-    await streamSource({ body: { messages: [] }, onText: (text) => output.push(text), signal: new AbortController().signal });
+    await streamSource({ body: { messages: [] }, onText: (text) => output.push(text), signal: new AbortController().signal, token: 'test-token' });
     expect(output).toEqual(['source']);
     expect(fetchMock).toHaveBeenCalledWith('/api/source', expect.objectContaining({ method: 'POST' }));
   });
@@ -74,7 +76,7 @@ describe('streamChat', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(responseStream('data: {"choices":[{"delta":{"content":"{intro}"}}]}\n\n'), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const output: string[] = [];
-    await streamPreamble({ body: { question: 'q', firstTurn: true }, onText: (text) => output.push(text), signal: new AbortController().signal });
+    await streamPreamble({ body: { question: 'q', firstTurn: true }, onText: (text) => output.push(text), signal: new AbortController().signal, token: 'test-token' });
     expect(output).toEqual(['{intro}']);
     expect(fetchMock).toHaveBeenCalledWith('/api/preamble', expect.objectContaining({ method: 'POST' }));
   });
@@ -85,7 +87,7 @@ describe('streamChat', () => {
     ), { status: 200 })));
 
     const output: string[] = [];
-    await streamHtml({ body: {}, onText: (text) => output.push(text), signal: new AbortController().signal });
+    await streamHtml({ body: {}, onText: (text) => output.push(text), signal: new AbortController().signal, token: 'test-token' });
     expect(output).toEqual(['final']);
   });
 
@@ -98,6 +100,7 @@ describe('streamChat', () => {
       body: {},
       onText: vi.fn(),
       signal: new AbortController().signal,
+      token: 'test-token',
     })).rejects.toThrow('gateway failed');
   });
 });

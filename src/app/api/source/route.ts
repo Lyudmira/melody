@@ -1,4 +1,6 @@
 import { auth } from '@/lib/auth';
+import { accessIdentity } from '@/lib/access';
+import { authorizeQuestionStage } from '@/lib/usage';
 import { getGeminiSourceGatewayConfig } from '@/lib/config';
 import { buildSourceCompletionBody, SOURCE_GENERATION_SYSTEM_PROMPT } from '@/lib/source-generation';
 
@@ -18,6 +20,8 @@ export const POST = auth(async (request) => {
   });
   if (messages.length !== body.messages.length) return Response.json({ error: 'Invalid messages' }, { status: 400 });
   if (body.systemPrompt !== undefined && typeof body.systemPrompt !== 'string') return Response.json({ error: 'Invalid system prompt' }, { status: 400 });
+  const requestToken = request.headers.get('x-melody-question-token');
+  if (!requestToken || !authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'source')) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
   const config = getGeminiSourceGatewayConfig();
   const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : SOURCE_GENERATION_SYSTEM_PROMPT;
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {

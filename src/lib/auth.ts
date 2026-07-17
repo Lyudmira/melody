@@ -34,7 +34,7 @@ if (adminUsername && adminPassword) {
         safeEqual(parsed.data.password, adminPassword),
       ]);
       if (!usernameMatches || !passwordMatches) return null;
-      return { id: `admin:${adminUsername}`, name: adminUsername };
+      return { id: `admin:${adminUsername}`, isAdmin: true, name: adminUsername };
     },
     credentials: {
       password: { label: 'Password', type: 'password' },
@@ -70,10 +70,12 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
       if (account) {
         token.authProvider = account.provider;
         token.providerAccountId = account.providerAccountId;
+        token.isAdmin = account.provider === 'credentials' && user?.isAdmin === true;
         token.storageKey = `${account.provider}:${account.providerAccountId}`;
       } else if (user?.id && !token.storageKey) {
         token.authProvider = 'credentials';
         token.providerAccountId = user.id;
+        token.isAdmin = user.isAdmin === true;
         token.storageKey = `credentials:${user.id}`;
       }
       return token;
@@ -82,6 +84,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
       if (session.user) {
         session.user.authProvider = token.authProvider as string;
         session.user.providerAccountId = token.providerAccountId as string;
+        session.user.isAdmin = token.isAdmin === true;
         session.user.storageKey = token.storageKey as string;
       }
       return session;

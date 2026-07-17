@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start -p 3010",
     "prod": "./scripts/nohup-start.sh",
+    "promo:create": "node scripts/create-promo.mjs",
     "type-check": "tsc --noEmit",
     "lint": "next lint",
     "test": "vitest run",
@@ -22,6 +23,7 @@
     "@ducanh2912/next-pwa": "^10.2.7",
     "@fontsource/noto-music": "^5.2.8",
     "@types/turndown": "^5.0.6",
+    "better-sqlite3": "^12.11.1",
     "dexie": "4.2.1",
     "fflate": "^0.8.2",
     "lucide-react": "^0.468.0",
@@ -36,6 +38,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",
+    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^20.19.25",
     "@types/react": "^18.3.27",
     "@types/react-dom": "^18.3.7",

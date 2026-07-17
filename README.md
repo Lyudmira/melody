@@ -31,6 +31,25 @@ GEMINI_MODEL=gemini-3-flash-preview
 
 The default allowed model is `gpt-5.5`. Use `MELODY_ALLOWED_MODELS` to configure the model IDs Melody may request from the gateway. Every completed source response is then sent to the fixed `GEMINI_MODEL` through `GOOGLE_GEMINI_BASE_URL` and streamed back as a sandboxed HTML document. The Gemini key remains server-side.
 
+
+## Free tier and membership
+
+Authenticated non-administrator accounts receive 10 accepted questions per UTC day. The shared free tier stops accepting new questions after 500 accepted non-administrator questions in the same UTC day. Administrator and active member accounts bypass both limits.
+
+Create a single-use 30-day membership promo code on the server:
+
+```bash
+npm run promo:create
+```
+
+Pass a different positive duration in days when needed:
+
+```bash
+npm run promo:create -- 30
+```
+
+Users redeem codes in Settings. Each code can be redeemed once, and the membership period is added after the account's current membership expiry. Usage, membership, and hashed promo records are stored in `data/melody.sqlite`; keep the `data` directory persistent and out of version control. Override its location with `MELODY_USAGE_DB_PATH` or its parent directory with `MELODY_SERVER_DATA_DIR`.
+
 ## Development
 
 ```bash

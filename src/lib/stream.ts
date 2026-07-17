@@ -1,11 +1,21 @@
-const streamCompletion = async ({ body, endpoint, onText, signal }: {
+const streamCompletion = async ({ body, endpoint, onText, signal, token }: {
   body: unknown;
   endpoint: string;
   onText: (text: string) => void;
   signal: AbortSignal;
+  token: string;
 }) => {
-  const response = await fetch(endpoint, { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, method: 'POST', signal });
-  if (!response.ok || !response.body) throw new Error((await response.text()) || `Request failed: ${response.status}`);
+  const response = await fetch(endpoint, { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'X-Melody-Question-Token': token }, method: 'POST', signal });
+  if (!response.ok || !response.body) {
+    const text = await response.text();
+    try {
+      const payload = JSON.parse(text) as { error?: string };
+      throw new Error(payload.error || `Request failed: ${response.status}`);
+    } catch (error) {
+      if (error instanceof SyntaxError) throw new Error(text || `Request failed: ${response.status}`);
+      throw error;
+    }
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';

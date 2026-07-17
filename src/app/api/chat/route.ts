@@ -1,4 +1,6 @@
 import { auth } from '@/lib/auth';
+import { accessIdentity } from '@/lib/access';
+import { authorizeQuestionStage } from '@/lib/usage';
 import { getGatewayConfig } from '@/lib/config';
 import type { ReasoningEffort } from '@/types';
 import { searchContext, searchWeb } from '@/lib/web-search';
@@ -26,6 +28,8 @@ export const POST = auth(async (request) => {
   if (body.systemPrompt !== undefined && typeof body.systemPrompt !== 'string') {
     return Response.json({ error: 'Invalid system prompt' }, { status: 400 });
   }
+  const requestToken = request.headers.get('x-melody-question-token');
+  if (!requestToken || !authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'source')) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
   let messages = body.systemPrompt === undefined ? body.messages : [{ role: 'system' as const, content: body.systemPrompt }, ...body.messages];
   if (body.webSearch) {
     const query = [...body.messages].reverse().find((message) => message.role === 'user')?.content.trim();

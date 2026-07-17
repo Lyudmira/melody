@@ -1,4 +1,6 @@
 import { auth } from '@/lib/auth';
+import { accessIdentity } from '@/lib/access';
+import { authorizeQuestionStage } from '@/lib/usage';
 import { getHtmlGatewayConfig } from '@/lib/config';
 import { buildHtmlCompletionBody, HTML_GENERATION_SYSTEM_PROMPT, MAX_HTML_SOURCE_LENGTH } from '@/lib/html-generation';
 
@@ -25,6 +27,8 @@ export const POST = auth(async (request) => {
   if (body.systemPrompt !== undefined && typeof body.systemPrompt !== 'string') {
     return Response.json({ error: 'Invalid system prompt' }, { status: 400 });
   }
+  const requestToken = request.headers.get('x-melody-question-token');
+  if (!requestToken || !authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'html')) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
   const config = getHtmlGatewayConfig();
   const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : HTML_GENERATION_SYSTEM_PROMPT;
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {

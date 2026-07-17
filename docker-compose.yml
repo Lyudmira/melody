@@ -6,3 +6,5 @@ services:
       - "3010:3010"
     env_file:
       - .env.local
+    volumes:
+      - ./data:/app/data

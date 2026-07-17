@@ -1,4 +1,6 @@
 import { auth } from '@/lib/auth';
+import { accessIdentity } from '@/lib/access';
+import { authorizeQuestionStage } from '@/lib/usage';
 import { getPreambleGatewayConfig } from '@/lib/config';
 import { buildPreambleCompletionBody, MAX_PREAMBLE_QUESTION_LENGTH } from '@/lib/preamble-generation';
 
@@ -14,6 +16,8 @@ export const POST = auth(async (request) => {
   if (body.question.length > MAX_PREAMBLE_QUESTION_LENGTH) return Response.json({ error: 'Question is too large' }, { status: 413 });
   if (typeof body.firstTurn !== 'boolean') return Response.json({ error: 'firstTurn must be a boolean' }, { status: 400 });
 
+  const requestToken = request.headers.get('x-melody-question-token');
+  if (!requestToken || !authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'preamble')) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
   const config = getPreambleGatewayConfig();
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {
     body: JSON.stringify(buildPreambleCompletionBody(body.question, body.firstTurn, config.model)),
