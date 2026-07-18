@@ -50,3 +50,4 @@ export const streamPreamble = (options: Omit<Parameters<typeof streamCompletion>
 export const streamSource = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/source' });
 export const streamDirectHtml = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/direct-html' });
 export const streamStarterQuestions = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/starter-questions' });
+export const streamConceptCard = (options: Omit<Parameters<typeof streamCompletion>[0], 'endpoint'>) => streamCompletion({ ...options, endpoint: '/api/concepts' });
