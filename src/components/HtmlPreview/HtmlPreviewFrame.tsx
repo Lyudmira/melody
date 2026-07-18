@@ -2,13 +2,15 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DEFAULT_HEIGHT, DEFAULT_SANDBOX, MAX_INLINE_HTML_LENGTH, MIN_HEIGHT } from './constants';
-import { FRAME_ERROR, FRAME_HEIGHT, FRAME_READY, FRAME_UPDATE, type ParentUpdateMessage } from './protocol/messages';
+import { FRAME_ERROR, FRAME_HEIGHT, FRAME_READY, FRAME_UPDATE, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE, type ParentUpdateMessage, type WordRect } from './protocol/messages';
 import { parseFrameMessage } from './protocol/validateMessage';
 import { buildShellDocument } from './source/buildShellDocument';
 import { buildStaticDocument } from './source/buildStaticDocument';
 import type { PreviewSnapshot } from './types';
 
-export default function HtmlPreviewFrame({ content, snapshot, streaming }: { content: string; snapshot?: PreviewSnapshot; streaming: boolean }) {
+export interface WordLookupEvent { context: string; rect: WordRect; word: string; }
+
+export default function HtmlPreviewFrame({ content, onWordClick, onWordHover, onWordLeave, snapshot, streaming }: { content: string; onWordClick?: (event: WordLookupEvent) => void; onWordHover?: (event: WordLookupEvent) => void; onWordLeave?: () => void; snapshot?: PreviewSnapshot; streaming: boolean }) {
   const id = useId();
   const frameId = useMemo(() => `melody-preview-${id.replace(/:/g, '')}`, [id]);
   const [nonce, setNonce] = useState('');
@@ -43,10 +45,18 @@ export default function HtmlPreviewFrame({ content, snapshot, streaming }: { con
         const measured = Math.max(message.height, MIN_HEIGHT);
         setHeight((current) => streaming ? Math.max(current, measured) : measured);
       }
+      if (message.type === FRAME_WORD_HOVER) onWordHover?.(offsetRect(message));
+      if (message.type === FRAME_WORD_LEAVE) onWordLeave?.();
+      if (message.type === FRAME_WORD_CLICK) onWordClick?.(offsetRect(message));
+    };
+    const offsetRect = (message: { context: string; rect: WordRect; word: string }): WordLookupEvent => {
+      const frameBounds = frameRef.current?.getBoundingClientRect();
+      const rect = frameBounds ? { height: message.rect.height, width: message.rect.width, x: message.rect.x + frameBounds.x, y: message.rect.y + frameBounds.y } : message.rect;
+      return { context: message.context, rect, word: message.word };
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
-  }, [identity, streaming]);
+  }, [identity, onWordClick, onWordHover, onWordLeave, streaming]);
   useEffect(() => {
     if (!streaming || !ready || !snapshot) return;
     const message: ParentUpdateMessage = { type: FRAME_UPDATE, ...identity, sequence: ++sequence.current, payload: snapshot };

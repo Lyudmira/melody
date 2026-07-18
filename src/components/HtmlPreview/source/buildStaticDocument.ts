@@ -1,7 +1,8 @@
-import { FRAME_ERROR, FRAME_HEIGHT } from '../protocol/messages';
+import { FRAME_ERROR, FRAME_HEIGHT, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE } from '../protocol/messages';
 import { AUTO_HEIGHT_SOURCE, STORAGE_SHIM_SOURCE } from '../generated/frameRuntime.generated';
 import { inlineScript } from './escapeInlineScript';
 import { rewriteExternalResources } from './rewriteExternalResources';
+import { buildWordLookupSource } from './wordLookupScript';
 
 const baseTagPattern = /<base\b[^>]*>/i;
 const mathJaxScriptPattern = /<script\b[^>]*\bsrc=["'][^"']*mathjax[^"']*["'][^>]*>/i;
@@ -17,7 +18,8 @@ export const buildStaticDocument = ({ background, content, darkMode = false, fra
   const withoutBase = rewriteExternalResources(content).replace(baseTagPattern, '');
   const config = `window.__MELODY_PREVIEW_CONFIG__=${JSON.stringify({ errorType: FRAME_ERROR, frameId, heightType: FRAME_HEIGHT, nonce })};`;
   const dark = darkMode ? 'html{filter:invert(.9) hue-rotate(180deg);background:#fff}img,picture,video,canvas{filter:invert(1) hue-rotate(180deg)}' : '';
-  const injected = `<base href="about:blank"><style>html,body{margin:0;padding:0;${background ? `background:${background};` : ''}color-scheme:light dark}${dark}</style>${inlineScript(config)}${inlineScript(STORAGE_SHIM_SOURCE)}${inlineScript(AUTO_HEIGHT_SOURCE)}${mathJaxBootstrap(withoutBase)}`;
+  const wordLookup = buildWordLookupSource(FRAME_WORD_HOVER, FRAME_WORD_LEAVE, FRAME_WORD_CLICK);
+  const injected = `<base href="about:blank"><style>html,body{margin:0;padding:0;${background ? `background:${background};` : ''}color-scheme:light dark}${dark}</style>${inlineScript(config)}${inlineScript(STORAGE_SHIM_SOURCE)}${inlineScript(AUTO_HEIGHT_SOURCE)}${inlineScript(wordLookup)}${mathJaxBootstrap(withoutBase)}`;
   const head = withoutBase.match(/<head\b[^>]*>/i);
   if (head?.index !== undefined) {
     const index = head.index + head[0].length;
