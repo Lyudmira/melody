@@ -12,6 +12,12 @@ const htmlSchema = z.object({
   GOOGLE_GEMINI_BASE_URL: z.string().url(),
 });
 
+const jimmySchema = z.object({
+  JIMMY_API_BASE_URL: z.string().url(),
+  JIMMY_API_KEY: z.string().min(1),
+  JIMMY_MODEL: z.string().optional(),
+});
+
 export const getGatewayConfig = () => {
   const env = schema.parse(process.env);
   const allowedModels = (env.MELODY_ALLOWED_MODELS || 'gpt-5.5')
@@ -46,3 +52,13 @@ export const getPreambleGatewayConfig = () => {
 };
 
 export const getGeminiSourceGatewayConfig = () => getHtmlGatewayConfig();
+
+export const getJimmyGatewayConfig = () => {
+  const env = jimmySchema.parse(process.env);
+  const root = env.JIMMY_API_BASE_URL.replace(/\/+$/, '').replace(/\/v1$/, '');
+  return {
+    apiKey: env.JIMMY_API_KEY,
+    baseURL: `${root}/v1`,
+    model: env.JIMMY_MODEL || 'llama3.1-8B',
+  };
+};
