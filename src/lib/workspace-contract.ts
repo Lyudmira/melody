@@ -67,8 +67,9 @@ export interface SessionDto {
   forkedFromMessageId: string | null; id: string; lastMessageAt: string | null; messageCount: number;
   parentSessionId: string | null; pinned: boolean; revision: number; title: string; updatedAt: string;
 }
+export interface AttachmentMetadataDto { id: string; name: string; mimeType: string; sizeBytes: number; sha256: string | null }
 export interface MessageDto {
-  attachments: []; completedAt: string | null; content: string; createdAt: string; fromModel: string | null; id: string;
+  attachments: AttachmentMetadataDto[]; completedAt: string | null; content: string; createdAt: string; fromModel: string | null; id: string;
   importSource: string | null; metadata: Record<string, unknown>; ordinal: number; parentId: string | null; preamble: string | null;
   revision: number; role: 'system' | 'user' | 'assistant' | 'tool'; sessionId: string; sourceContent: string | null;
   status: 'pending' | 'streaming' | 'completed' | 'failed' | 'cancelled'; updatedAt: string;

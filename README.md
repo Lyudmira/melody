@@ -29,6 +29,8 @@ GEMINI_API_KEY=your-key
 GEMINI_MODEL=gemini-3-flash-preview
 ```
 
+Attachment binaries use private S3-compatible object storage. For local development, `docker compose up -d postgres minio` starts MinIO on `http://localhost:9000` with its console on `http://localhost:9001`; create the configured `S3_BUCKET` before uploading. Keep the S3 credentials server-side. Uploads use short-lived, key-specific PUT URLs, and downloads use short-lived GET URLs with an attachment disposition. Run pending deletion jobs with `npm run objects:cleanup -- 20`.
+
 The default allowed model is `gpt-5.5`. Use `MELODY_ALLOWED_MODELS` to configure the model IDs Melody may request from the gateway. Every completed source response is then sent to the fixed `GEMINI_MODEL` through `GOOGLE_GEMINI_BASE_URL` and streamed back as a sandboxed HTML document. The Gemini key remains server-side.
 
 

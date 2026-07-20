@@ -160,19 +160,23 @@ export const messages = pgTable('messages', {
 export const attachments = pgTable('attachments', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  storageProvider: text('storage_provider').notNull(),
+  storageProvider: text('storage_provider').default('s3').notNull(),
+  storageBucket: text('storage_bucket'),
   storageKey: text('storage_key').notNull(),
+  uploadStatus: text('upload_status').default('pending').notNull(),
   fileName: text('file_name').notNull(),
   mimeType: text('mime_type').notNull(),
   byteSize: bigint('byte_size', { mode: 'number' }).notNull(),
-  sha256: text('sha256').notNull(),
+  sha256: text('sha256'),
+  verifiedAt: timestamp('verified_at', { withTimezone: true }),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
   ...timestamps,
 }, (table) => [
   unique('attachments_user_id_id_unique').on(table.userId, table.id),
   unique('attachments_storage_object_unique').on(table.storageProvider, table.storageKey),
   check('attachments_byte_size_nonnegative', sql`${table.byteSize} >= 0`),
-  check('attachments_sha256_format', sql`${table.sha256} ~ '^[0-9a-f]{64}$'`),
+  check('attachments_sha256_format', sql`${table.sha256} is null or ${table.sha256} ~ '^[0-9a-f]{64}$'`),
+  check('attachments_upload_status_check', sql`${table.uploadStatus} in ('pending', 'uploaded', 'verified', 'failed', 'deleting', 'deleted')`),
   index('attachments_user_created_idx').on(table.userId, table.createdAt),
 ]);
 
@@ -187,6 +191,7 @@ export const messageAttachments = pgTable('message_attachments', {
   foreignKey({ columns: [table.userId, table.messageId], foreignColumns: [messages.userId, messages.id], name: 'message_attachments_user_message_fk' }).onDelete('cascade'),
   foreignKey({ columns: [table.userId, table.attachmentId], foreignColumns: [attachments.userId, attachments.id], name: 'message_attachments_user_attachment_fk' }).onDelete('cascade'),
   check('message_attachments_ordinal_nonnegative', sql`${table.ordinal} >= 0`),
+  unique('message_attachments_message_ordinal_unique').on(table.messageId, table.ordinal),
   index('message_attachments_attachment_idx').on(table.attachmentId),
 ]);
 
@@ -195,16 +200,22 @@ export const objectDeletionJobs = pgTable('object_deletion_jobs', {
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
   attachmentId: uuid('attachment_id').references(() => attachments.id, { onDelete: 'set null' }),
   storageProvider: text('storage_provider').notNull(),
+  storageBucket: text('storage_bucket'),
   storageKey: text('storage_key').notNull(),
   status: text('status').default('pending').notNull(),
   attemptCount: integer('attempt_count').default(0).notNull(),
   availableAt: timestamp('available_at', { withTimezone: true }).defaultNow().notNull(),
+  leaseToken: uuid('lease_token'),
+  leaseVersion: integer('lease_version').default(0).notNull(),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
   lastError: text('last_error'),
   completedAt: timestamp('completed_at', { withTimezone: true }),
   ...timestamps,
 }, (table) => [
   unique('object_deletion_jobs_storage_object_unique').on(table.storageProvider, table.storageKey),
   check('object_deletion_jobs_attempt_nonnegative', sql`${table.attemptCount} >= 0`),
+  check('object_deletion_jobs_lease_version_nonnegative', sql`${table.leaseVersion} >= 0`),
+  check('object_deletion_jobs_lease_fields_check', sql`(${table.status} = 'leased' and ${table.storageBucket} is not null and ${table.leaseToken} is not null and ${table.leaseExpiresAt} is not null) or (${table.status} <> 'leased' and ${table.leaseToken} is null and ${table.leaseExpiresAt} is null)`),
   check('object_deletion_jobs_status_check', sql`${table.status} in ('pending', 'leased', 'completed', 'failed')`),
   index('object_deletion_jobs_dispatch_idx').on(table.status, table.availableAt),
 ]);

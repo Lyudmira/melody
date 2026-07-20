@@ -6,6 +6,7 @@ import type { NextRequest } from 'next/server';
 import { ZodError, type ZodType } from 'zod';
 
 import { auth } from '@/lib/auth';
+import { AttachmentError } from '@/lib/server/attachments/service';
 import { WorkspaceConflictError, WorkspaceNotFoundError } from './repository';
 
 export const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
@@ -19,6 +20,7 @@ export async function readJson<T>(request: Request, schema: ZodType<T>): Promise
 }
 export const queryObject = (request: Request) => Object.fromEntries(new URL(request.url).searchParams.entries());
 export const handleApiError = (requestId: string, error: unknown) => {
+  if (error instanceof AttachmentError) return apiJson(requestId, { error: { code: error.code, message: error.message, requestId } }, error.status);
   if (error instanceof ApiError) return apiJson(requestId, { error: { code: error.code, details: error.details, message: error.message, requestId } }, error.status);
   if (error instanceof ZodError) return apiJson(requestId, { error: { code: 'validation_failed', details: error.flatten(), message: 'Request validation failed', requestId } }, 400);
   if (error instanceof WorkspaceNotFoundError) return apiJson(requestId, { error: { code: 'not_found', message: 'Resource not found', requestId } }, 404);

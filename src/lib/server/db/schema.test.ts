@@ -79,6 +79,13 @@ describe('PostgreSQL domain schema', () => {
     expect(migration).not.toMatch(/messages_user_parent_fk[^;]+ON DELETE set null/);
   });
 
+  it('adds attachment object lifecycle fields and reliable deletion claims incrementally', () => {
+    const migration = readFileSync(resolve(process.cwd(), 'drizzle/0004_noisy_jackpot.sql'), 'utf8');
+    for (const fragment of ['"upload_status" text', '"storage_bucket" text', '"verified_at" timestamp with time zone', '"lease_token" uuid', '"lease_version" integer', '"lease_expires_at" timestamp with time zone', 'object_deletion_jobs_lease_fields_check', 'Lease invalidated by fencing migration', 'attachments_upload_status_check', 'message_attachments_message_ordinal_unique']) expect(migration).toContain(fragment);
+    const processor = readFileSync(resolve(process.cwd(), 'src/lib/server/attachments/deletion.ts'), 'utf8');
+    expect(processor).toContain('FOR UPDATE SKIP LOCKED');
+  });
+
   it('keeps critical tenancy, idempotency, and lease constraints in the migration', () => {
     const migration = readFileSync(resolve(process.cwd(), 'drizzle/0000_moaning_lady_vermin.sql'), 'utf8');
 
