@@ -18,7 +18,7 @@ Melody is a knowledge and language learning product built around a continuous re
 
 ## Environment
 
-Copy `.env.example` to `.env.local`. Configure `NEXT_AUTH_SECRET` and the built-in administrator credentials. Google, GitHub, and Authentik remain optional. Configure the server-side model gateway:
+Copy `.env.example` to `.env.local`. Configure `DATABASE_URL`, `NEXT_AUTH_SECRET` and the built-in administrator credentials. Google, GitHub, and Authentik remain optional. Configure the server-side model gateway:
 
 ```dotenv
 LLM_GATEWAY_BASE_URL=http://127.0.0.1:3000/v1
@@ -58,8 +58,12 @@ Melody tracks a per-account, per-language word state (reading and production exp
 
 ```bash
 npm ci
+docker compose up -d postgres
+npm run db:migrate
 npm run dev
 ```
+
+PostgreSQL data is kept in the `melody-postgres` Docker volume. After changing the schema, run `npm run db:generate`, review the generated SQL migration, and apply it with `npm run db:migrate`.
 
 Open `http://localhost:3010`.
 

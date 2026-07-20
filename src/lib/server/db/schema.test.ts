@@ -1,0 +1,114 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { getTableColumns, getTableName, getTableUniqueName, is } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
+import { describe, expect, it } from 'vitest';
+
+import * as schema from './schema';
+
+const expectedTables = [
+  'attachments', 'audit_events', 'auth_accounts', 'auth_sessions', 'chat_sessions',
+  'concept_forms', 'concept_states', 'folders', 'generation_events', 'generation_jobs',
+  'generation_runs', 'generation_stage_attempts', 'learning_exposure_events', 'legacy_imports',
+  'memberships', 'message_attachments', 'messages', 'object_deletion_jobs', 'promo_codes',
+  'promo_redemptions', 'quota_daily', 'quota_global_daily', 'usage_reservations', 'user_settings', 'users',
+  'verification_tokens', 'word_states',
+];
+
+describe('PostgreSQL domain schema', () => {
+  it('exports the complete initial table set', () => {
+    const tables = Object.values(schema).filter((value) => is(value, PgTable));
+    const tableNames = tables.map((table) => getTableName(table)).sort();
+
+    expect(tableNames).toEqual(expectedTables);
+    expect(new Set(tables.map((table) => getTableUniqueName(table))).size).toBe(expectedTables.length);
+  });
+
+  it('exports the corrected durable columns directly from the schema', () => {
+    expect(Object.keys(getTableColumns(schema.chatSessions))).toEqual(expect.arrayContaining([
+      'avatar', 'systemPrompt', 'parentSessionId', 'forkedFromMessageId',
+    ]));
+    expect(Object.keys(getTableColumns(schema.messages))).toEqual(expect.arrayContaining(['preamble', 'fromModel']));
+    expect(Object.keys(getTableColumns(schema.wordStates))).toEqual([
+      'userId', 'language', 'normalizedWord', 'displayWord', 'readingExposureCount',
+      'productionExposureCount', 'lastReadingAt', 'lastProductionAt', 'falseFriend',
+      'createdAt', 'updatedAt',
+    ]);
+    expect(Object.keys(getTableColumns(schema.conceptStates))).toEqual(expect.arrayContaining([
+      'exposureCount', 'lastResult', 'lastShownAt',
+    ]));
+    expect(Object.keys(getTableColumns(schema.conceptStates))).not.toContain('familiarity');
+    expect(Object.keys(getTableColumns(schema.learningExposureEvents))).toContain('eventKey');
+    expect(Object.keys(getTableColumns(schema.generationRuns))).toEqual(expect.arrayContaining([
+      'assistantMessageId', 'stage', 'checkpointVersion', 'sourceContent', 'htmlContent',
+      'preambleContent', 'titleCandidate', 'cancelRequestedAt', 'leaseOwner', 'leaseToken',
+      'leaseVersion', 'leaseExpiresAt',
+    ]));
+    expect(Object.keys(getTableColumns(schema.legacyImports))).toEqual(expect.arrayContaining([
+      'sourceObjectKey', 'sourceFormat', 'warningCount',
+    ]));
+    expect(Object.keys(getTableColumns(schema.userSettings))).toContain('version');
+    expect(Object.keys(getTableColumns(schema.conceptForms))).toEqual([
+      'userId', 'conceptId', 'form', 'firstShownAt', 'lastShownAt', 'exposureCount',
+    ]);
+  });
+
+  it('keeps critical tenancy, idempotency, and lease constraints in the migration', () => {
+    const migration = readFileSync(resolve(process.cwd(), 'drizzle/0000_moaning_lady_vermin.sql'), 'utf8');
+
+    for (const constraint of [
+      'auth_accounts_provider_provider_account_id_pk',
+      'messages_session_ordinal_unique',
+      'messages_user_client_request_unique',
+      'word_states_user_id_language_normalized_word_pk',
+      'word_states_reading_count_nonnegative',
+      'word_states_production_count_nonnegative',
+      'concept_states_last_result_check',
+      'learning_exposure_events_user_event_key_unique',
+      'learning_exposure_events_event_key_nonempty',
+      'concept_forms_user_id_concept_id_form_pk',
+      'chat_sessions_user_parent_fk',
+      'chat_sessions_user_forked_message_fk',
+      'chat_sessions_not_self_parent',
+      'user_settings_version_nonnegative',
+      'generation_runs_user_assistant_message_unique',
+      'generation_runs_id_checkpoint_version_unique',
+      'generation_runs_lease_fields_check',
+      'generation_jobs_id_lease_version_unique',
+      'generation_jobs_lease_fields_check',
+      'legacy_imports_user_sha256_unique',
+      'legacy_imports_warning_count_nonnegative',
+    ]) {
+      expect(migration).toContain(constraint);
+    }
+
+    expect(migration).toContain('messages_user_session_fk');
+    expect(migration).toContain('message_attachments_user_attachment_fk');
+    expect(migration).toContain('generation_jobs_dispatch_idx');
+
+    for (const column of [
+      '"avatar" text', '"system_prompt" text', '"parent_session_id" uuid', '"forked_from_message_id" uuid',
+      '"preamble" text', '"from_model" text', '"assistant_message_id" uuid', '"stage" text',
+      '"checkpoint_version" integer', '"source_content" text', '"html_content" text',
+      '"preamble_content" text', '"title_candidate" text', '"cancel_requested_at" timestamp with time zone',
+      '"source_object_key" text', '"source_format" text', '"warning_count" integer',
+      '"last_reading_at" timestamp with time zone', '"last_production_at" timestamp with time zone',
+      '"false_friend" boolean', '"last_result" text', '"last_shown_at" timestamp with time zone',
+      '"event_key" text',
+    ]) {
+      expect(migration).toContain(column);
+    }
+
+    expect(migration).toContain('CREATE TABLE "quota_global_daily"');
+    expect(migration).toContain('object_deletion_jobs_user_id_users_id_fk');
+    expect(migration).toContain('ON DELETE set null');
+    expect(migration).toContain("'completed_with_warnings'");
+    expect(migration).not.toContain('concept_forms_user_language_normalized_unique');
+    expect(migration).not.toContain('"normalized_form"');
+    expect(migration).not.toContain('"known" boolean');
+    expect(migration).not.toContain('"familiarity" integer');
+    expect(migration).not.toContain('"last_exposed_at" timestamp with time zone');
+    expect(migration).toContain("in ('read', 'skip-fast', 'skip-slow')");
+  });
+});

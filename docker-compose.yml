@@ -1,10 +1,35 @@
 services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: melody
+      POSTGRES_USER: melody
+      POSTGRES_PASSWORD: melody
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U melody -d melody"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - melody-postgres:/var/lib/postgresql
+
   melody:
     build: .
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "3010:3010"
     env_file:
       - .env.local
+    environment:
+      DATABASE_URL: postgresql://melody:melody@postgres:5432/melody
     volumes:
       - ./data:/app/data
+
+volumes:
+  melody-postgres:
