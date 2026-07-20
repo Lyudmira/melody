@@ -4,7 +4,7 @@ Melody is a knowledge and language learning product built around a continuous re
 
 ## Included
 
-- Built-in administrator login, with optional GitHub or Authentik login
+- Google, GitHub, and Authentik OAuth login with database-backed sessions
 - Account-isolated local conversation and attachment storage
 - Responsive desktop and mobile knowledge exploration with installable PWA support
 - Topics, folders, search, pinning, favorites, avatars, and configurable prompts
@@ -18,7 +18,7 @@ Melody is a knowledge and language learning product built around a continuous re
 
 ## Environment
 
-Copy `.env.example` to `.env.local`. Configure `DATABASE_URL`, `NEXT_AUTH_SECRET` and the built-in administrator credentials. Google, GitHub, and Authentik remain optional. Configure the server-side model gateway:
+Copy `.env.example` to `.env.local`. Configure `DATABASE_URL`, a new Melody v1 `AUTH_SECRET`, and at least one optional Google, GitHub, or Authentik provider. Melody v1 starts with fresh database identities and does not read the v0.1.0 login cookie. Configure the server-side model gateway:
 
 ```dotenv
 LLM_GATEWAY_BASE_URL=http://127.0.0.1:3000/v1
@@ -31,6 +31,17 @@ GEMINI_MODEL=gemini-3-flash-preview
 
 The default allowed model is `gpt-5.5`. Use `MELODY_ALLOWED_MODELS` to configure the model IDs Melody may request from the gateway. Every completed source response is then sent to the fixed `GEMINI_MODEL` through `GOOGLE_GEMINI_BASE_URL` and streamed back as a sandboxed HTML document. The Gemini key remains server-side.
 
+
+## Administrator access
+
+Administrators sign in through the same OAuth providers as other users. After the user has signed in once, grant or revoke the database role from a trusted server shell:
+
+```bash
+npm run admin:grant -- user@example.com
+npm run admin:revoke -- user@example.com
+```
+
+The command requires `DATABASE_URL`, rejects unknown users, records the change in `audit_events`, and does not expose a public administrator-elevation endpoint. Existing sessions read the current database role.
 
 ## Free tier and membership
 

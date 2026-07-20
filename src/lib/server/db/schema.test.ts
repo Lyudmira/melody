@@ -49,9 +49,15 @@ describe('PostgreSQL domain schema', () => {
       'sourceObjectKey', 'sourceFormat', 'warningCount',
     ]));
     expect(Object.keys(getTableColumns(schema.userSettings))).toContain('version');
+    expect(Object.keys(getTableColumns(schema.users))).toContain('isAdmin');
     expect(Object.keys(getTableColumns(schema.conceptForms))).toEqual([
       'userId', 'conceptId', 'form', 'firstShownAt', 'lastShownAt', 'exposureCount',
     ]);
+  });
+
+  it('adds the administrator role through an incremental migration', () => {
+    const migration = readFileSync(resolve(process.cwd(), 'drizzle/0001_chilly_ben_urich.sql'), 'utf8');
+    expect(migration).toContain('ALTER TABLE \"users\" ADD COLUMN \"is_admin\" boolean DEFAULT false NOT NULL');
   });
 
   it('keeps critical tenancy, idempotency, and lease constraints in the migration', () => {

@@ -51,8 +51,8 @@ const StarterQuestions = ({ loading, onPick, questions }: { loading: boolean; on
 
 export default function MelodyApp(){
   const { data, status } = useSession();
-  const storageKey = data?.user.storageKey;
-  const db = useMemo(()=>storageKey ? new MelodyDB(storageKey) : null,[storageKey]);
+  const userId = data?.user.id;
+  const db = useMemo(()=>userId ? new MelodyDB(userId) : null,[userId]);
   const [models,setModels]=useState<ModelCard[]>([]),[modelsError,setModelsError]=useState('');
   const [sessions,setSessions]=useState<SessionRecord[]>([]),[folders,setFolders]=useState<FolderRecord[]>([]),[messages,setMessages]=useState<MessageRecord[]>([]),[attachments,setAttachments]=useState<AttachmentRecord[]>([]),[settings,setSettings]=useState<MelodySettings>(defaultSettings());
   const [accountStatus,setAccountStatus]=useState<AccountStatus|null>(null),[promoCode,setPromoCode]=useState(''),[promoMessage,setPromoMessage]=useState(''),[settingsReady,setSettingsReady]=useState(false);

@@ -9,6 +9,8 @@
     "start": "next start -p 3010",
     "prod": "./scripts/nohup-start.sh",
     "promo:create": "node scripts/create-promo.mjs",
+    "admin:grant": "tsx scripts/admin-role.ts grant",
+    "admin:revoke": "tsx scripts/admin-role.ts revoke",
     "type-check": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
@@ -24,6 +26,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@auth/drizzle-adapter": "1.11.2",
     "@ducanh2912/next-pwa": "10.2.9",
     "@fontsource/noto-music": "^5.2.8",
     "@types/turndown": "^5.0.6",
@@ -54,6 +57,7 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.2.10",
     "jsdom": "^29.1.1",
+    "tsx": "4.23.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
   }

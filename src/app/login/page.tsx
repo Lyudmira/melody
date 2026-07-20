@@ -16,7 +16,7 @@ export default function Login() {
       </section>
       <section className="loginCard loginCardPrimary">
         <div className="loginCardHeader"><span>Welcome back</span></div>
-        <LoginButtons admin={false} authentik={configuredAuthProviders.authentik} github={configuredAuthProviders.github} google={configuredAuthProviders.google}/>
+        <LoginButtons authentik={configuredAuthProviders.authentik} github={configuredAuthProviders.github} google={configuredAuthProviders.google}/>
       </section>
     </LoginShell>
   );
