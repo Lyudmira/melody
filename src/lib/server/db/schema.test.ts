@@ -27,9 +27,9 @@ describe('PostgreSQL domain schema', () => {
 
   it('exports the corrected durable columns directly from the schema', () => {
     expect(Object.keys(getTableColumns(schema.chatSessions))).toEqual(expect.arrayContaining([
-      'avatar', 'systemPrompt', 'parentSessionId', 'forkedFromMessageId',
+      'avatar', 'systemPrompt', 'parentSessionId', 'forkedFromMessageId', 'messageCount', 'lastMessageAt', 'revision',
     ]));
-    expect(Object.keys(getTableColumns(schema.messages))).toEqual(expect.arrayContaining(['preamble', 'fromModel']));
+    expect(Object.keys(getTableColumns(schema.messages))).toEqual(expect.arrayContaining(['preamble', 'fromModel', 'completedAt', 'revision', 'importSource']));
     expect(Object.keys(getTableColumns(schema.wordStates))).toEqual([
       'userId', 'language', 'normalizedWord', 'displayWord', 'readingExposureCount',
       'productionExposureCount', 'lastReadingAt', 'lastProductionAt', 'falseFriend',
@@ -58,6 +58,25 @@ describe('PostgreSQL domain schema', () => {
   it('adds the administrator role through an incremental migration', () => {
     const migration = readFileSync(resolve(process.cwd(), 'drizzle/0001_chilly_ben_urich.sql'), 'utf8');
     expect(migration).toContain('ALTER TABLE \"users\" ADD COLUMN \"is_admin\" boolean DEFAULT false NOT NULL');
+  });
+
+  it('adds workspace repository fields and deletion semantics incrementally', () => {
+    const migration = readFileSync(resolve(process.cwd(), 'drizzle/0003_sour_lila_cheney.sql'), 'utf8');
+    for (const fragment of [
+      '"message_count" integer DEFAULT 0 NOT NULL', '"last_message_at" timestamp with time zone',
+      '"completed_at" timestamp with time zone', '"import_source" text',
+      'chat_sessions_message_count_nonnegative', 'messages_revision_nonnegative',
+      'ON DELETE cascade', 'UPDATE "chat_sessions" AS session',
+    ]) expect(migration).toContain(fragment);
+    for (const constraint of [
+      'chat_sessions_user_folder_fk', 'chat_sessions_user_parent_fk',
+      'chat_sessions_user_forked_message_fk', 'messages_user_parent_fk',
+    ]) {
+      const initial = readFileSync(resolve(process.cwd(), 'drizzle/0000_moaning_lady_vermin.sql'), 'utf8');
+      expect(initial).toMatch(new RegExp(`${constraint}[^;]+ON DELETE restrict`));
+    }
+    expect(migration).not.toMatch(/chat_sessions_user_(?:folder|parent|forked_message)_fk[^;]+ON DELETE set null/);
+    expect(migration).not.toMatch(/messages_user_parent_fk[^;]+ON DELETE set null/);
   });
 
   it('keeps critical tenancy, idempotency, and lease constraints in the migration', () => {
