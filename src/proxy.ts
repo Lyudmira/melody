@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 
-export default auth((request) => {
+const proxy = auth((request) => {
   const path = request.nextUrl.pathname;
   if (path.startsWith('/api/auth') || path === '/' || path.startsWith('/login') || (process.env.NODE_ENV !== 'production' && path === '/html-preview-test') || path.startsWith('/icons/') || path === '/manifest.json' || path === '/melody-bass-clef.png') {
     return NextResponse.next();
@@ -13,5 +13,7 @@ export default auth((request) => {
   }
   return NextResponse.next();
 });
+
+export default proxy;
 
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico|sw.js|workbox-.*\\.js).*)'] };
