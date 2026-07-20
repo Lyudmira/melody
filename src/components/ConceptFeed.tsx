@@ -10,21 +10,21 @@ import { streamConceptCard } from '@/lib/stream';
 const FAST_SKIP_MS = 1_500;
 const READ_MS = 4_000;
 
-interface FeedCard extends ConceptCard { conceptId: string; form: string; key: string; priorExposureCount: number }
+interface FeedCard extends ConceptCard { conceptId: string; exposureEventId: string; form: string; key: string; priorExposureCount: number }
 
 const FORMS = ['definition', 'analogy', 'application', 'history', 'comparison'] as const;
 
 const pickForm = (formsShown: string[]) => FORMS.find((form) => !formsShown.includes(form)) || FORMS[Math.floor(Math.random() * FORMS.length)];
 
-const fetchConceptState = async (conceptIds: string[]): Promise<Record<string, { exposureCount: number; formsShown: string[] }>> => {
+const fetchConceptState = async (conceptIds: string[], language: string): Promise<Record<string, { exposureCount: number; formsShown: string[] }>> => {
   if (!conceptIds.length) return {};
-  const response = await fetch('/api/concepts/state', { body: JSON.stringify({ conceptIds }), headers: { 'Content-Type': 'application/json' }, method: 'POST' });
+  const response = await fetch('/api/concepts/state', { body: JSON.stringify({ conceptIds, language }), headers: { 'Content-Type': 'application/json' }, method: 'POST' });
   if (!response.ok) return {};
   return response.json() as Promise<Record<string, { exposureCount: number; formsShown: string[] }>>;
 };
 
-const recordExposure = (name: string, form: string, result: 'read' | 'skip-fast' | 'skip-slow') => {
-  void fetch('/api/concepts/exposure', { body: JSON.stringify({ form, name, result }), headers: { 'Content-Type': 'application/json' }, method: 'POST' }).catch(() => {});
+const recordExposure = (eventId: string, language: string, name: string, form: string, result: 'read' | 'skip-fast' | 'skip-slow') => {
+  void fetch('/api/concepts/exposure', { body: JSON.stringify({ eventId, form, language, name, result }), headers: { 'Content-Type': 'application/json' }, method: 'POST' }).catch(() => {});
 };
 
 export default function ConceptFeed({ onClose, settings }: { onClose: () => void; settings: MelodySettings }) {
@@ -54,18 +54,18 @@ export default function ConceptFeed({ onClose, settings }: { onClose: () => void
       if (!parsed) return;
       const conceptId = conceptIdFromName(parsed.name);
       if (!conceptId) return;
-      const state = await fetchConceptState([conceptId]);
+      const state = await fetchConceptState([conceptId], settings.primaryLanguage || settings.language);
       const priorExposureCount = state[conceptId]?.exposureCount || 0;
       const form = pickForm(state[conceptId]?.formsShown || []);
       shownNamesRef.current = [...shownNamesRef.current, parsed.name].slice(-40);
-      setCards((current) => [...current, { ...parsed, conceptId, form, key: `${conceptId}-${current.length}`, priorExposureCount }]);
+      setCards((current) => [...current, { ...parsed, conceptId, exposureEventId: crypto.randomUUID(), form, key: `${conceptId}-${current.length}`, priorExposureCount }]);
     } catch {
       // Swallow: a missed prefetch just means the feed pauses until the next scroll-triggered attempt.
     } finally {
       pendingRef.current = false;
       setLoadingNext(false);
     }
-  }, [settings.learningGoal, settings.learningInterests, settings.primaryLanguage]);
+  }, [settings.language, settings.learningGoal, settings.learningInterests, settings.primaryLanguage]);
 
   useEffect(() => { void loadNextCard(); }, [loadNextCard]);
 
@@ -76,13 +76,13 @@ export default function ConceptFeed({ onClose, settings }: { onClose: () => void
     const dwellMs = Date.now() - start;
     const result = dwellMs < FAST_SKIP_MS ? 'skip-fast' : dwellMs < READ_MS ? 'skip-slow' : 'read';
     resultRecordedRef.current.add(card.key);
-    recordExposure(card.name, card.form, result);
+    recordExposure(card.exposureEventId, settings.primaryLanguage || settings.language, card.name, card.form, result);
     if (result === 'skip-fast') {
       steeringRef.current = card.priorExposureCount > 0
         ? `The learner already knows about "${card.name}" and skipped past it quickly; go deeper — pick a related but more advanced sub-topic, not the same concept restated.`
         : `The previous concept "${card.name}" was skipped quickly on first exposure; try a substantially different presentation angle next time (a concrete analogy, a surprising application, or a short narrative). Do not assume the learner is uninterested in this topic area, only vary the framing.`;
     }
-  }, []);
+  }, [settings.language, settings.primaryLanguage]);
 
   const observer = useMemo(() => {
     if (typeof IntersectionObserver === 'undefined') return null;

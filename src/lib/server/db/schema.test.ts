@@ -12,7 +12,7 @@ const expectedTables = [
   'concept_forms', 'concept_states', 'folders', 'generation_events', 'generation_jobs',
   'generation_runs', 'generation_stage_attempts', 'learning_exposure_events', 'legacy_imports',
   'memberships', 'message_attachments', 'messages', 'object_deletion_jobs', 'promo_codes',
-  'promo_redemptions', 'quota_daily', 'quota_global_daily', 'usage_reservations', 'user_settings', 'users',
+  'promo_redemptions', 'question_run_stages', 'question_runs', 'quota_daily', 'quota_global_daily', 'usage_reservations', 'user_settings', 'users',
   'verification_tokens', 'word_states',
 ];
 

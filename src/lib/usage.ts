@@ -1,59 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
-import Database from 'better-sqlite3';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type * as schema from './server/db/schema';
 
 export const FREE_DAILY_USER_LIMIT = 10;
 export const FREE_DAILY_GLOBAL_LIMIT = 500;
 export const PROMO_MEMBERSHIP_DAYS = 30;
+const QUESTION_RUN_TTL_MS = 30 * 60 * 1000;
 
-const dataDir = process.env.MELODY_SERVER_DATA_DIR?.trim() || path.join(process.cwd(), 'data');
-const databasePath = process.env.MELODY_USAGE_DB_PATH?.trim() || path.join(dataDir, 'melody.sqlite');
-mkdirSync(path.dirname(databasePath), { recursive: true });
-
-const database = new Database(databasePath);
-database.pragma('journal_mode = WAL');
-database.pragma('busy_timeout = 5000');
-database.exec(`
-  CREATE TABLE IF NOT EXISTS accounts (
-    account_key TEXT PRIMARY KEY,
-    membership_expires_at INTEGER
-  );
-  CREATE TABLE IF NOT EXISTS promo_codes (
-    code_hash TEXT PRIMARY KEY,
-    created_at INTEGER NOT NULL,
-    duration_days INTEGER NOT NULL,
-    redeemed_at INTEGER,
-    redeemed_by TEXT
-  );
-  CREATE TABLE IF NOT EXISTS question_runs (
-    token_hash TEXT PRIMARY KEY,
-    account_key TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS question_run_stages (
-    token_hash TEXT NOT NULL,
-    stage TEXT NOT NULL,
-    used_at INTEGER NOT NULL,
-    PRIMARY KEY (token_hash, stage)
-  );
-  CREATE TABLE IF NOT EXISTS usage_daily (
-    day TEXT NOT NULL,
-    account_key TEXT NOT NULL,
-    question_count INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (day, account_key)
-  );
-`);
-
-const utcDay = (date = new Date()) => date.toISOString().slice(0, 10);
-const hashPromoCode = (code: string) => createHash('sha256').update(code.trim().toUpperCase()).digest('hex');
-
-export interface AccessIdentity {
-  accountKey: string;
-  isAdmin: boolean;
-}
-
+export interface AccessIdentity { accountKey: string; isAdmin: boolean }
 export interface UsageStatus {
   day: string;
   globalLimit: number;
@@ -66,105 +20,135 @@ export interface UsageStatus {
   userRemaining: number | null;
   userUsed: number;
 }
+export type ConsumeQuestionResult = { allowed: true; status: UsageStatus } | { allowed: false; reason: 'global-limit' | 'user-limit'; status: UsageStatus };
+export type QuestionStage = 'direct' | 'html' | 'preamble' | 'source';
+export type ReserveQuestionResult = { allowed: true; requestToken: string; status: UsageStatus } | { allowed: false; reason: 'global-limit' | 'user-limit'; status: UsageStatus };
+export type RedeemPromoResult = { ok: true; membershipExpiresAt: number } | { ok: false; reason: 'invalid' | 'used' };
 
-const membershipExpiry = (accountKey: string) => {
-  const row = database.prepare('SELECT membership_expires_at AS membershipExpiresAt FROM accounts WHERE account_key = ?').get(accountKey) as { membershipExpiresAt: number | null } | undefined;
-  return row?.membershipExpiresAt ?? null;
-};
+type QueryResult<Row> = { rowCount: number | null; rows: Row[] };
+export interface UsageQueryable { query<Row extends Record<string, unknown> = Record<string, unknown>>(text: string, values?: unknown[]): Promise<QueryResult<Row>> }
+export interface UsageDatabase extends UsageQueryable { connect(): Promise<UsageDatabaseClient> }
+export interface UsageDatabaseClient extends UsageQueryable { release(): void }
+export type DrizzleDatabase = NodePgDatabase<typeof schema>;
 
-const usageCounts = (accountKey: string, day: string) => {
-  const user = database.prepare('SELECT question_count AS count FROM usage_daily WHERE day = ? AND account_key = ?').get(day, accountKey) as { count: number } | undefined;
-  const global = database.prepare("SELECT COALESCE(SUM(question_count), 0) AS count FROM usage_daily WHERE day = ? AND account_key NOT LIKE 'admin:%'").get(day) as { count: number };
-  return { globalUsed: global.count, userUsed: user?.count ?? 0 };
-};
+const defaultDatabase = async (): Promise<UsageDatabase> => (await import('./server/db')).postgresPool;
+const utcDay = (date = new Date()) => date.toISOString().slice(0, 10);
+const hashToken = (value: string) => createHash('sha256').update(value.trim().toUpperCase()).digest('hex');
+const toMilliseconds = (value: Date | string | null) => value === null ? null : new Date(value).getTime();
 
-export const getUsageStatus = ({ accountKey, isAdmin }: AccessIdentity): UsageStatus => {
-  const day = utcDay();
-  const membershipExpiresAt = membershipExpiry(accountKey);
-  const isMember = membershipExpiresAt !== null && membershipExpiresAt > Date.now();
-  const { globalUsed, userUsed } = usageCounts(accountKey, day);
-  const unlimited = isAdmin || isMember;
+async function transaction<T>(database: UsageDatabase, operation: (client: UsageDatabaseClient) => Promise<T>): Promise<T> {
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await operation(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function statusSnapshot(database: UsageQueryable, identity: AccessIdentity, day: string, now: Date, lockMembership = false): Promise<UsageStatus> {
+  const membership = await database.query<{ ends_at: Date | string | null }>(`
+    SELECT ends_at FROM memberships
+    WHERE user_id = $1 AND status = 'active' AND (ends_at IS NULL OR ends_at > $2)
+    ${lockMembership ? 'FOR SHARE' : ''}
+  `, [identity.accountKey, now]);
+  const counts = await database.query<{ global_used: number; user_used: number }>(`
+    SELECT
+      coalesce((SELECT accepted_count FROM quota_global_daily WHERE quota_date = $1), 0)::int AS global_used,
+      coalesce((SELECT accepted_count FROM quota_daily WHERE user_id = $2 AND quota_date = $1), 0)::int AS user_used
+  `, [day, identity.accountKey]);
+  const expiryValues = membership.rows.map((row) => toMilliseconds(row.ends_at));
+  const membershipExpiresAt = expiryValues.includes(null) ? null : expiryValues.length ? Math.max(...expiryValues as number[]) : null;
+  const isMember = membership.rows.length > 0;
+  const globalUsed = counts.rows[0]?.global_used ?? 0;
+  const userUsed = counts.rows[0]?.user_used ?? 0;
+  const unlimited = identity.isAdmin || isMember;
   return {
     day,
     globalLimit: FREE_DAILY_GLOBAL_LIMIT,
     globalRemaining: unlimited ? null : Math.max(0, FREE_DAILY_GLOBAL_LIMIT - globalUsed),
     globalUsed,
-    isAdmin,
+    isAdmin: identity.isAdmin,
     isMember,
     membershipExpiresAt,
     userLimit: FREE_DAILY_USER_LIMIT,
     userRemaining: unlimited ? null : Math.max(0, FREE_DAILY_USER_LIMIT - userUsed),
     userUsed,
   };
+}
+
+export const getUsageStatus = async (identity: AccessIdentity, database?: UsageDatabase): Promise<UsageStatus> => {
+  const now = new Date();
+  database ??= await defaultDatabase();
+  return statusSnapshot(database, identity, utcDay(now), now);
 };
 
-export type ConsumeQuestionResult =
-  | { allowed: true; status: UsageStatus }
-  | { allowed: false; reason: 'global-limit' | 'user-limit'; status: UsageStatus };
-
-export const consumeQuestion = database.transaction((identity: AccessIdentity): ConsumeQuestionResult => {
-  const status = getUsageStatus(identity);
+async function consumeQuestionInTransaction(client: UsageDatabaseClient, identity: AccessIdentity, now: Date): Promise<ConsumeQuestionResult> {
+  const day = utcDay(now);
+  await client.query(`INSERT INTO quota_global_daily (quota_date) VALUES ($1) ON CONFLICT (quota_date) DO NOTHING`, [day]);
+  await client.query(`SELECT quota_date FROM quota_global_daily WHERE quota_date = $1 FOR UPDATE`, [day]);
+  await client.query(`INSERT INTO quota_daily (user_id, quota_date) VALUES ($1, $2) ON CONFLICT (user_id, quota_date) DO NOTHING`, [identity.accountKey, day]);
+  await client.query(`SELECT user_id FROM quota_daily WHERE user_id = $1 AND quota_date = $2 FOR UPDATE`, [identity.accountKey, day]);
+  const status = await statusSnapshot(client, identity, day, now, true);
   if (status.isAdmin || status.isMember) return { allowed: true, status };
   if (status.globalUsed >= FREE_DAILY_GLOBAL_LIMIT) return { allowed: false, reason: 'global-limit', status };
   if (status.userUsed >= FREE_DAILY_USER_LIMIT) return { allowed: false, reason: 'user-limit', status };
+  await client.query(`UPDATE quota_global_daily SET accepted_count = accepted_count + 1, updated_at = $2 WHERE quota_date = $1`, [day, now]);
+  await client.query(`UPDATE quota_daily SET accepted_count = accepted_count + 1, updated_at = $3 WHERE user_id = $1 AND quota_date = $2`, [identity.accountKey, day, now]);
+  return { allowed: true, status: { ...status, globalUsed: status.globalUsed + 1, userUsed: status.userUsed + 1, globalRemaining: FREE_DAILY_GLOBAL_LIMIT - status.globalUsed - 1, userRemaining: FREE_DAILY_USER_LIMIT - status.userUsed - 1 } };
+}
 
-  database.prepare(`
-    INSERT INTO usage_daily (day, account_key, question_count) VALUES (?, ?, 1)
-    ON CONFLICT(day, account_key) DO UPDATE SET question_count = question_count + 1
-  `).run(status.day, identity.accountKey);
-  return { allowed: true, status: getUsageStatus(identity) };
-});
+export const consumeQuestion = async (identity: AccessIdentity, database?: UsageDatabase): Promise<ConsumeQuestionResult> => transaction(database ?? await defaultDatabase(), (client) => consumeQuestionInTransaction(client, identity, new Date()));
 
-
-export type QuestionStage = 'direct' | 'html' | 'preamble' | 'source';
-
-export type ReserveQuestionResult =
-  | { allowed: true; requestToken: string; status: UsageStatus }
-  | { allowed: false; reason: 'global-limit' | 'user-limit'; status: UsageStatus };
-
-export const reserveQuestion = database.transaction((identity: AccessIdentity): ReserveQuestionResult => {
-  const consumed = consumeQuestion(identity);
+export const reserveQuestion = async (identity: AccessIdentity, database?: UsageDatabase): Promise<ReserveQuestionResult> => transaction(database ?? await defaultDatabase(), async (client) => {
+  const now = new Date();
+  const consumed = await consumeQuestionInTransaction(client, identity, now);
   if (!consumed.allowed) return consumed;
-  const now = Date.now();
-  database.prepare('DELETE FROM question_run_stages WHERE token_hash IN (SELECT token_hash FROM question_runs WHERE expires_at <= ?)').run(now);
-  database.prepare('DELETE FROM question_runs WHERE expires_at <= ?').run(now);
   const requestToken = randomBytes(24).toString('base64url');
-  database.prepare('INSERT INTO question_runs (token_hash, account_key, created_at, expires_at) VALUES (?, ?, ?, ?)').run(hashPromoCode(requestToken), identity.accountKey, now, now + 30 * 60 * 1000);
+  await client.query(`INSERT INTO question_runs (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`, [identity.accountKey, hashToken(requestToken), new Date(now.getTime() + QUESTION_RUN_TTL_MS)]);
   return { allowed: true, requestToken, status: consumed.status };
 });
 
-export const authorizeQuestionStage = database.transaction((accountKey: string, requestToken: string, stage: QuestionStage) => {
-  const tokenHash = hashPromoCode(requestToken);
-  const run = database.prepare('SELECT expires_at AS expiresAt FROM question_runs WHERE token_hash = ? AND account_key = ?').get(tokenHash, accountKey) as { expiresAt: number } | undefined;
-  if (!run || run.expiresAt <= Date.now()) return false;
-  if (stage === 'direct') {
-    const otherStages = database.prepare("SELECT COUNT(*) AS count FROM question_run_stages WHERE token_hash = ? AND stage != 'direct'").get(tokenHash) as { count: number };
-    if (otherStages.count > 0) return false;
-  } else {
-    const directStage = database.prepare("SELECT COUNT(*) AS count FROM question_run_stages WHERE token_hash = ? AND stage = 'direct'").get(tokenHash) as { count: number };
-    if (directStage.count > 0) return false;
-  }
-  const result = database.prepare('INSERT OR IGNORE INTO question_run_stages (token_hash, stage, used_at) VALUES (?, ?, ?)').run(tokenHash, stage, Date.now());
-  return result.changes === 1;
+export const authorizeQuestionStage = async (accountKey: string, requestToken: string, stage: QuestionStage, database?: UsageDatabase): Promise<boolean> => transaction(database ?? await defaultDatabase(), async (client) => {
+  const run = await client.query<{ id: string; expires_at: Date | string }>(`SELECT id, expires_at FROM question_runs WHERE token_hash = $1 AND user_id = $2 FOR UPDATE`, [hashToken(requestToken), accountKey]);
+  if (!run.rows[0] || new Date(run.rows[0].expires_at).getTime() <= Date.now()) return false;
+  const stages = await client.query<{ stage: QuestionStage }>(`SELECT stage FROM question_run_stages WHERE run_id = $1`, [run.rows[0].id]);
+  if (stages.rows.some((row) => row.stage === stage)) return false;
+  if (stage === 'direct' ? stages.rows.some((row) => row.stage !== 'direct') : stages.rows.some((row) => row.stage === 'direct')) return false;
+  const inserted = await client.query(`INSERT INTO question_run_stages (run_id, stage) VALUES ($1, $2) ON CONFLICT (run_id, stage) DO NOTHING`, [run.rows[0].id, stage]);
+  return inserted.rowCount === 1;
 });
 
-export type RedeemPromoResult =
-  | { ok: true; membershipExpiresAt: number }
-  | { ok: false; reason: 'invalid' | 'used' };
-
-export const redeemPromoCode = database.transaction((accountKey: string, code: string): RedeemPromoResult => {
-  const codeHash = hashPromoCode(code);
-  const promo = database.prepare('SELECT duration_days AS durationDays, redeemed_at AS redeemedAt FROM promo_codes WHERE code_hash = ?').get(codeHash) as { durationDays: number; redeemedAt: number | null } | undefined;
-  if (!promo) return { ok: false, reason: 'invalid' };
-  if (promo.redeemedAt !== null) return { ok: false, reason: 'used' };
-
-  const now = Date.now();
-  const currentExpiry = membershipExpiry(accountKey);
-  const membershipExpiresAt = Math.max(now, currentExpiry ?? 0) + promo.durationDays * 24 * 60 * 60 * 1000;
-  database.prepare(`
-    INSERT INTO accounts (account_key, membership_expires_at) VALUES (?, ?)
-    ON CONFLICT(account_key) DO UPDATE SET membership_expires_at = excluded.membership_expires_at
-  `).run(accountKey, membershipExpiresAt);
-  database.prepare('UPDATE promo_codes SET redeemed_at = ?, redeemed_by = ? WHERE code_hash = ?').run(now, accountKey, codeHash);
-  return { ok: true, membershipExpiresAt };
+export const redeemPromoCode = async (accountKey: string, code: string, database?: UsageDatabase): Promise<RedeemPromoResult> => transaction(database ?? await defaultDatabase(), async (client) => {
+  const now = new Date();
+  const promo = await client.query<{ disabled_at: Date | string | null; duration_days: number; expires_at: Date | string | null; id: string; max_redemptions: number; redemption_count: number }>(`
+    SELECT id, duration_days, max_redemptions, redemption_count, expires_at, disabled_at
+    FROM promo_codes WHERE code_hash = $1 FOR UPDATE
+  `, [hashToken(code)]);
+  const row = promo.rows[0];
+  if (!row || row.disabled_at !== null || (row.expires_at !== null && new Date(row.expires_at).getTime() <= now.getTime())) return { ok: false, reason: 'invalid' };
+  const existing = await client.query(`SELECT id FROM promo_redemptions WHERE promo_code_id = $1 AND user_id = $2`, [row.id, accountKey]);
+  if (existing.rows.length || row.redemption_count >= row.max_redemptions) return { ok: false, reason: 'used' };
+  const membership = await client.query<{ ends_at: Date | string | null }>(`
+    SELECT ends_at FROM memberships
+    WHERE user_id = $1 AND status = 'active' AND (ends_at IS NULL OR ends_at > $2)
+    FOR UPDATE
+  `, [accountKey, now]);
+  const currentExpiries = membership.rows.map((item) => toMilliseconds(item.ends_at));
+  const hasUnlimitedMembership = currentExpiries.includes(null);
+  const currentExpiry = hasUnlimitedMembership ? null : currentExpiries.length ? Math.max(...currentExpiries as number[]) : null;
+  const startsAt = new Date(Math.max(now.getTime(), currentExpiry ?? 0));
+  const membershipExpiresAt = new Date(startsAt.getTime() + row.duration_days * 86_400_000);
+  const insertedMembership = await client.query<{ id: string }>(`
+    INSERT INTO memberships (user_id, source, source_reference, status, starts_at, ends_at, metadata)
+    VALUES ($1, 'promo', $2, 'active', $3, $4, $5::jsonb) RETURNING id
+  `, [accountKey, `${row.id}:${accountKey}`, startsAt, membershipExpiresAt, JSON.stringify({ durationDays: row.duration_days, promoCodeId: row.id })]);
+  await client.query(`INSERT INTO promo_redemptions (promo_code_id, user_id, membership_id, redeemed_at) VALUES ($1, $2, $3, $4)`, [row.id, accountKey, insertedMembership.rows[0].id, now]);
+  await client.query(`UPDATE promo_codes SET redemption_count = redemption_count + 1 WHERE id = $1`, [row.id]);
+  return { ok: true, membershipExpiresAt: membershipExpiresAt.getTime() };
 });

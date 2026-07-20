@@ -15,6 +15,13 @@
       "when": 1784572191209,
       "tag": "0001_chilly_ben_urich",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1784572880205,
+      "tag": "0002_classy_vargas",
+      "breakpoints": true
     }
   ]
 }

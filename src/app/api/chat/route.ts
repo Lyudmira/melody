@@ -29,7 +29,7 @@ export const POST = auth(async (request) => {
     return Response.json({ error: 'Invalid system prompt' }, { status: 400 });
   }
   const requestToken = request.headers.get('x-melody-question-token');
-  if (!requestToken || !authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'source')) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
+  if (!requestToken || !(await authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'source'))) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
   let messages = body.systemPrompt === undefined ? body.messages : [{ role: 'system' as const, content: body.systemPrompt }, ...body.messages];
   if (body.webSearch) {
     const query = [...body.messages].reverse().find((message) => message.role === 'user')?.content.trim();

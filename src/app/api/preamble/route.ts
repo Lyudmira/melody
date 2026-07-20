@@ -19,7 +19,7 @@ export const POST = auth(async (request) => {
   if (body.profilePrompt !== undefined && typeof body.profilePrompt !== 'string') return Response.json({ error: 'profilePrompt must be a string' }, { status: 400 });
 
   const requestToken = request.headers.get('x-melody-question-token');
-  if (!requestToken || !authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'preamble')) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
+  if (!requestToken || !(await authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'preamble'))) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
   const config = getPreambleGatewayConfig();
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {
     body: JSON.stringify(buildPreambleCompletionBody(body.question, body.firstTurn, config.model, appendLearnerProfilePrompt(body.firstTurn ? FIRST_TURN_PREAMBLE_SYSTEM_PROMPT : PREAMBLE_SYSTEM_PROMPT, typeof body.profilePrompt === 'string' ? body.profilePrompt : ''))),

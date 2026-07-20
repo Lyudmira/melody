@@ -21,8 +21,8 @@ export const POST = auth(async (request) => {
   const accountKey = accessIdentity(request.auth).accountKey;
   const words = body.words as string[];
   const knownLanguages = (body.knownLanguages as string[] | undefined) || [];
-  const known = assessWordsKnown(accountKey, body.language, words, knownLanguages);
-  const states = getWordStates(accountKey, body.language, words);
+  const known = await assessWordsKnown(accountKey, body.language, words, knownLanguages);
+  const states = await getWordStates(accountKey, body.language, words);
   const result: Record<string, { known: boolean; productionCount: number; readingCount: number }> = {};
   for (const raw of words) {
     const key = raw.trim().toLocaleLowerCase();

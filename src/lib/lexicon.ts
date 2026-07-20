@@ -1,153 +1,134 @@
-import Database from 'better-sqlite3';
-import path from 'node:path';
-import { mkdirSync } from 'node:fs';
-
-const dataDir = process.env.MELODY_SERVER_DATA_DIR?.trim() || path.join(process.cwd(), 'data');
-const databasePath = process.env.MELODY_LEXICON_DB_PATH?.trim() || path.join(dataDir, 'melody-lexicon.sqlite');
-mkdirSync(path.dirname(databasePath), { recursive: true });
-
-const database = new Database(databasePath);
-database.pragma('journal_mode = WAL');
-database.pragma('busy_timeout = 5000');
-database.exec(`
-  CREATE TABLE IF NOT EXISTS word_state (
-    account_key TEXT NOT NULL,
-    language TEXT NOT NULL,
-    word TEXT NOT NULL,
-    reading_count INTEGER NOT NULL DEFAULT 0,
-    production_count INTEGER NOT NULL DEFAULT 0,
-    last_reading_at INTEGER,
-    last_production_at INTEGER,
-    false_friend INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (account_key, language, word)
-  );
-  CREATE TABLE IF NOT EXISTS concept_state (
-    account_key TEXT NOT NULL,
-    concept_id TEXT NOT NULL,
-    exposure_count INTEGER NOT NULL DEFAULT 0,
-    forms_shown TEXT NOT NULL DEFAULT '[]',
-    last_result TEXT,
-    last_shown_at INTEGER,
-    PRIMARY KEY (account_key, concept_id)
-  );
-`);
+import { createHash } from 'node:crypto';
+import type { UsageDatabase, UsageDatabaseClient } from './usage';
 
 export type WordExposureKind = 'production' | 'reading';
-
-export interface WordState {
-  falseFriend: boolean;
-  lastReadingAt: number | null;
-  lastProductionAt: number | null;
-  productionCount: number;
-  readingCount: number;
-  word: string;
-}
-
-/** Word considered "known" once it has crossed the incidental-acquisition threshold from second-language reading research (Zahar, Cobb & Spada 2001; Horst 2000): roughly six to ten reading exposures, or any confirmed production. */
-export const KNOWN_READING_THRESHOLD = 6;
-
-export const isWordKnown = (state: Pick<WordState, 'productionCount' | 'readingCount'>) => state.productionCount > 0 || state.readingCount >= KNOWN_READING_THRESHOLD;
-
-const upsertWordStatement = database.prepare(`
-  INSERT INTO word_state (account_key, language, word, reading_count, production_count, last_reading_at, last_production_at)
-  VALUES (@accountKey, @language, @word, @readingDelta, @productionDelta, @readingAt, @productionAt)
-  ON CONFLICT(account_key, language, word) DO UPDATE SET
-    reading_count = reading_count + @readingDelta,
-    production_count = production_count + @productionDelta,
-    last_reading_at = COALESCE(@readingAt, last_reading_at),
-    last_production_at = COALESCE(@productionAt, last_production_at)
-`);
-
-export const recordWordExposures = database.transaction((accountKey: string, language: string, words: string[], kind: WordExposureKind) => {
-  const now = Date.now();
-  const counted = new Map<string, number>();
-  for (const raw of words) {
-    const word = raw.trim().toLocaleLowerCase();
-    if (!word) continue;
-    counted.set(word, (counted.get(word) || 0) + 1);
-  }
-  for (const [word, count] of counted) {
-    upsertWordStatement.run({
-      accountKey,
-      language,
-      word,
-      readingAt: kind === 'reading' ? now : null,
-      readingDelta: kind === 'reading' ? count : 0,
-      productionAt: kind === 'production' ? now : null,
-      productionDelta: kind === 'production' ? count : 0,
-    });
-  }
-  return counted.size;
-});
-
-const wordStateRow = (row: { false_friend: number; last_production_at: number | null; last_reading_at: number | null; production_count: number; reading_count: number; word: string }): WordState => ({
-  falseFriend: row.false_friend === 1,
-  lastProductionAt: row.last_production_at,
-  lastReadingAt: row.last_reading_at,
-  productionCount: row.production_count,
-  readingCount: row.reading_count,
-  word: row.word,
-});
-
-export const getWordStates = (accountKey: string, language: string, words: string[]): Record<string, WordState> => {
-  const unique = Array.from(new Set(words.map((word) => word.trim().toLocaleLowerCase()).filter(Boolean)));
-  if (!unique.length) return {};
-  const placeholders = unique.map(() => '?').join(',');
-  const rows = database.prepare(`SELECT word, reading_count, production_count, last_reading_at, last_production_at, false_friend FROM word_state WHERE account_key = ? AND language = ? AND word IN (${placeholders})`).all(accountKey, language, ...unique) as Array<{ false_friend: number; last_production_at: number | null; last_reading_at: number | null; production_count: number; reading_count: number; word: string }>;
-  const result: Record<string, WordState> = {};
-  for (const row of rows) result[row.word] = wordStateRow(row);
-  return result;
-};
-
-export const setFalseFriend = (accountKey: string, language: string, word: string, falseFriend: boolean) => {
-  const normalized = word.trim().toLocaleLowerCase();
-  database.prepare(`
-    INSERT INTO word_state (account_key, language, word, false_friend) VALUES (?, ?, ?, ?)
-    ON CONFLICT(account_key, language, word) DO UPDATE SET false_friend = excluded.false_friend
-  `).run(accountKey, language, normalized, falseFriend ? 1 : 0);
-};
-
-export interface ConceptState {
-  conceptId: string;
-  exposureCount: number;
-  formsShown: string[];
-  lastResult: string | null;
-  lastShownAt: number | null;
-}
-
-const conceptStateRow = (row: { concept_id: string; exposure_count: number; forms_shown: string; last_result: string | null; last_shown_at: number | null }): ConceptState => ({
-  conceptId: row.concept_id,
-  exposureCount: row.exposure_count,
-  formsShown: JSON.parse(row.forms_shown) as string[],
-  lastResult: row.last_result,
-  lastShownAt: row.last_shown_at,
-});
-
-export const getConceptStates = (accountKey: string, conceptIds: string[]): Record<string, ConceptState> => {
-  const unique = Array.from(new Set(conceptIds.filter(Boolean)));
-  if (!unique.length) return {};
-  const placeholders = unique.map(() => '?').join(',');
-  const rows = database.prepare(`SELECT concept_id, exposure_count, forms_shown, last_result, last_shown_at FROM concept_state WHERE account_key = ? AND concept_id IN (${placeholders})`).all(accountKey, ...unique) as Array<{ concept_id: string; exposure_count: number; forms_shown: string; last_result: string | null; last_shown_at: number | null }>;
-  const result: Record<string, ConceptState> = {};
-  for (const row of rows) result[row.concept_id] = conceptStateRow(row);
-  return result;
-};
-
-/** skip-fast on an already-shown concept means "raise depth"; skip-fast on a never-shown concept only rotates presentation form, it must never lower how often the concept is offered (avoids filter-bubble narrowing from a single noisy skip). */
+export interface WordState { falseFriend: boolean; lastReadingAt: number | null; lastProductionAt: number | null; productionCount: number; readingCount: number; word: string }
+export interface ConceptState { conceptId: string; exposureCount: number; formsShown: string[]; lastResult: string | null; lastShownAt: number | null }
 export type ConceptResult = 'read' | 'skip-fast' | 'skip-slow';
+export const KNOWN_READING_THRESHOLD = 6;
+export const isWordKnown = (state: Pick<WordState, 'productionCount' | 'readingCount'>) => state.productionCount > 0 || state.readingCount >= KNOWN_READING_THRESHOLD;
+const defaultDatabase = async (): Promise<UsageDatabase> => (await import('./server/db')).postgresPool;
+const toMilliseconds = (value: Date | string | null) => value === null ? null : new Date(value).getTime();
 
-export const recordConceptExposure = database.transaction((accountKey: string, conceptId: string, form: string, result: ConceptResult) => {
-  const now = Date.now();
-  const existing = database.prepare('SELECT forms_shown FROM concept_state WHERE account_key = ? AND concept_id = ?').get(accountKey, conceptId) as { forms_shown: string } | undefined;
-  const forms = existing ? (JSON.parse(existing.forms_shown) as string[]) : [];
-  if (!forms.includes(form)) forms.push(form);
-  database.prepare(`
-    INSERT INTO concept_state (account_key, concept_id, exposure_count, forms_shown, last_result, last_shown_at)
-    VALUES (?, ?, 1, ?, ?, ?)
-    ON CONFLICT(account_key, concept_id) DO UPDATE SET
-      exposure_count = exposure_count + 1,
-      forms_shown = excluded.forms_shown,
-      last_result = excluded.last_result,
-      last_shown_at = excluded.last_shown_at
-  `).run(accountKey, conceptId, JSON.stringify(forms), result, now);
+async function transaction<T>(database: UsageDatabase, operation: (client: UsageDatabaseClient) => Promise<T>): Promise<T> {
+  const client = await database.connect();
+  try { await client.query('BEGIN'); const result = await operation(client); await client.query('COMMIT'); return result; }
+  catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+}
+
+const normalizeWords = (words: string[]) => {
+  const counted = new Map<string, { count: number; displayWord: string }>();
+  for (const raw of words) {
+    const displayWord = raw.trim();
+    const word = displayWord.toLocaleLowerCase();
+    if (!word) continue;
+    const existing = counted.get(word);
+    counted.set(word, { count: (existing?.count ?? 0) + 1, displayWord: existing?.displayWord ?? displayWord });
+  }
+  return counted;
+};
+const wordEventKey = (eventId: string, language: string, word: string, kind: WordExposureKind) => `${eventId}:${createHash('sha256').update(`${language}\0${word}\0${kind}`).digest('hex')}`;
+
+export const recordWordExposures = async (accountKey: string, language: string, words: string[], kind: WordExposureKind, eventId: string, database?: UsageDatabase) => {
+  const counted = normalizeWords(words);
+  if (!counted.size) return 0;
+  return transaction(database ?? await defaultDatabase(), async (client) => {
+    const accepted: Array<{ count: number; displayWord: string; word: string }> = [];
+    for (const [word, value] of counted) {
+      const eventKey = wordEventKey(eventId, language, word, kind);
+      const previous = await client.query(`SELECT id FROM learning_exposure_events WHERE user_id = $1 AND event_key = $2`, [accountKey, eventKey]);
+      if (previous.rows.length) continue;
+      const event = await client.query(`
+        INSERT INTO learning_exposure_events (user_id, event_key, event_type, language, normalized_word, count)
+        VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (user_id, event_key) DO NOTHING RETURNING id
+      `, [accountKey, eventKey, `word-${kind}`, language, word, value.count]);
+      if (event.rows.length === 1) accepted.push({ ...value, word });
+    }
+    if (!accepted.length) return 0;
+    const values: unknown[] = [];
+    const tuples = accepted.map((item, index) => {
+      const offset = index * 4;
+      values.push(item.word, item.displayWord, item.count, new Date());
+      return `($1, $2, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7})`;
+    });
+    await client.query(`
+      INSERT INTO word_states (user_id, language, normalized_word, display_word, reading_exposure_count, production_exposure_count, last_reading_at, last_production_at)
+      SELECT v.user_id, v.language, v.normalized_word, v.display_word,
+        CASE WHEN $3 = 'reading' THEN v.exposure_count::integer ELSE 0 END,
+        CASE WHEN $3 = 'production' THEN v.exposure_count::integer ELSE 0 END,
+        CASE WHEN $3 = 'reading' THEN v.occurred_at::timestamptz ELSE NULL END,
+        CASE WHEN $3 = 'production' THEN v.occurred_at::timestamptz ELSE NULL END
+      FROM (VALUES ${tuples.join(', ')}) AS v(user_id, language, normalized_word, display_word, exposure_count, occurred_at)
+      ON CONFLICT (user_id, language, normalized_word) DO UPDATE SET
+        display_word = EXCLUDED.display_word,
+        reading_exposure_count = word_states.reading_exposure_count + EXCLUDED.reading_exposure_count,
+        production_exposure_count = word_states.production_exposure_count + EXCLUDED.production_exposure_count,
+        last_reading_at = coalesce(EXCLUDED.last_reading_at, word_states.last_reading_at),
+        last_production_at = coalesce(EXCLUDED.last_production_at, word_states.last_production_at),
+        updated_at = now()
+    `, [accountKey, language, kind, ...values]);
+    return accepted.length;
+  });
+};
+
+export const getWordStates = async (accountKey: string, language: string, words: string[], database?: UsageDatabase): Promise<Record<string, WordState>> => {
+  const unique = [...new Set(words.map((word) => word.trim().toLocaleLowerCase()).filter(Boolean))];
+  if (!unique.length) return {};
+  database ??= await defaultDatabase();
+  const rows = await database.query<{ display_word: string; false_friend: boolean; last_production_at: Date | string | null; last_reading_at: Date | string | null; normalized_word: string; production_exposure_count: number; reading_exposure_count: number }>(`
+    SELECT normalized_word, display_word, reading_exposure_count, production_exposure_count, last_reading_at, last_production_at, false_friend
+    FROM word_states WHERE user_id = $1 AND language = $2 AND normalized_word = ANY($3::text[])
+  `, [accountKey, language, unique]);
+  return Object.fromEntries(rows.rows.map((row) => [row.normalized_word, { falseFriend: row.false_friend, lastProductionAt: toMilliseconds(row.last_production_at), lastReadingAt: toMilliseconds(row.last_reading_at), productionCount: row.production_exposure_count, readingCount: row.reading_exposure_count, word: row.normalized_word }]));
+};
+
+export const setFalseFriend = async (accountKey: string, language: string, word: string, falseFriend: boolean, database?: UsageDatabase) => {
+  const displayWord = word.trim();
+  const normalized = displayWord.toLocaleLowerCase();
+  database ??= await defaultDatabase();
+  await database.query(`
+    INSERT INTO word_states (user_id, language, normalized_word, display_word, false_friend) VALUES ($1, $2, $3, $4, $5)
+    ON CONFLICT (user_id, language, normalized_word) DO UPDATE SET false_friend = EXCLUDED.false_friend, display_word = EXCLUDED.display_word, updated_at = now()
+  `, [accountKey, language, normalized, displayWord, falseFriend]);
+};
+
+export const getConceptStates = async (accountKey: string, language: string, conceptIds: string[], database?: UsageDatabase): Promise<Record<string, ConceptState>> => {
+  const unique = [...new Set(conceptIds.map((value) => value.trim()).filter(Boolean))];
+  if (!unique.length) return {};
+  database ??= await defaultDatabase();
+  const states = await database.query<{ canonical_key: string; exposure_count: number; id: string; last_result: string | null; last_shown_at: Date | string | null }>(`
+    SELECT id, canonical_key, exposure_count, last_result, last_shown_at FROM concept_states
+    WHERE user_id = $1 AND language = $2 AND canonical_key = ANY($3::text[])
+  `, [accountKey, language, unique]);
+  if (!states.rows.length) return {};
+  const forms = await database.query<{ concept_id: string; form: string }>(`SELECT concept_id, form FROM concept_forms WHERE user_id = $1 AND concept_id = ANY($2::uuid[]) ORDER BY first_shown_at`, [accountKey, states.rows.map((row) => row.id)]);
+  const formsByConcept = new Map<string, string[]>();
+  for (const row of forms.rows) formsByConcept.set(row.concept_id, [...(formsByConcept.get(row.concept_id) ?? []), row.form]);
+  return Object.fromEntries(states.rows.map((row) => [row.canonical_key, { conceptId: row.canonical_key, exposureCount: row.exposure_count, formsShown: formsByConcept.get(row.id) ?? [], lastResult: row.last_result, lastShownAt: toMilliseconds(row.last_shown_at) }]));
+};
+
+export const recordConceptExposure = async (accountKey: string, language: string, conceptId: string, displayName: string, form: string, result: ConceptResult, eventId: string, database?: UsageDatabase) => transaction(database ?? await defaultDatabase(), async (client) => {
+  const existing = await client.query<{ id: string }>(`SELECT id FROM concept_states WHERE user_id = $1 AND language = $2 AND canonical_key = $3`, [accountKey, language, conceptId]);
+  let stateId = existing.rows[0]?.id;
+  if (!stateId) {
+    const inserted = await client.query<{ id: string }>(`
+      INSERT INTO concept_states (user_id, language, canonical_key, display_name) VALUES ($1, $2, $3, $4)
+      ON CONFLICT (user_id, language, canonical_key) DO UPDATE SET display_name = EXCLUDED.display_name RETURNING id
+    `, [accountKey, language, conceptId, displayName]);
+    stateId = inserted.rows[0].id;
+  }
+  const previous = await client.query(`SELECT id FROM learning_exposure_events WHERE user_id = $1 AND event_key = $2`, [accountKey, eventId]);
+  if (previous.rows.length) return false;
+  const event = await client.query(`
+    INSERT INTO learning_exposure_events (user_id, event_key, event_type, language, concept_id)
+    VALUES ($1, $2, 'concept-dwell', $3, $4) ON CONFLICT (user_id, event_key) DO NOTHING RETURNING id
+  `, [accountKey, eventId, language, stateId]);
+  if (event.rows.length !== 1) return false;
+  await client.query(`UPDATE concept_states SET exposure_count = exposure_count + 1, last_result = $3, last_shown_at = now(), display_name = $4, updated_at = now() WHERE user_id = $1 AND id = $2`, [accountKey, stateId, result, displayName]);
+  await client.query(`
+    INSERT INTO concept_forms (user_id, concept_id, form) VALUES ($1, $2, $3)
+    ON CONFLICT (user_id, concept_id, form) DO UPDATE SET exposure_count = concept_forms.exposure_count + 1, last_shown_at = now()
+  `, [accountKey, stateId, form]);
+  return true;
 });

@@ -14,7 +14,7 @@ export const POST = auth(async (request) => {
   if (messages.length !== body.messages.length) return Response.json({ error: 'Invalid messages' }, { status: 400 });
   if (body.systemPrompt !== undefined && typeof body.systemPrompt !== 'string') return Response.json({ error: 'Invalid system prompt' }, { status: 400 });
   const requestToken = request.headers.get('x-melody-question-token');
-  if (!requestToken || !authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'direct')) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
+  if (!requestToken || !(await authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'direct'))) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
   const config = getHtmlGatewayConfig();
   const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : DIRECT_HTML_SYSTEM_PROMPT;
   const upstream = await fetch(`${config.baseURL}/chat/completions`, { body: JSON.stringify(buildDirectHtmlCompletionBody(messages, config.model, systemPrompt)), headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' }, method: 'POST', signal: request.signal });

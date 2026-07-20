@@ -1,4 +1,5 @@
 import { getWordStates, isWordKnown, type WordState } from './lexicon';
+import type { UsageDatabase } from './usage';
 import { CJK_TRANSFER_LANGUAGES, isPureHanWord, SEED_CORE_WORDS } from './seed-vocabulary';
 import { resolveSegmenterLocale } from './tokenize';
 
@@ -25,8 +26,8 @@ import { resolveSegmenterLocale } from './tokenize';
  * explicit false-friend correction cleanly override an inference without having to first undo a
  * fabricated exposure count.
  */
-export const assessWordsKnown = (accountKey: string, language: string, words: string[], knownLanguages: string[] = []): Record<string, boolean> => {
-  const states = getWordStates(accountKey, language, words);
+export const assessWordsKnown = async (accountKey: string, language: string, words: string[], knownLanguages: string[] = [], database?: UsageDatabase): Promise<Record<string, boolean>> => {
+  const states = await getWordStates(accountKey, language, words, database);
   // SEED_CORE_WORDS and CJK_TRANSFER_LANGUAGES are keyed by BCP-47-ish locale codes (e.g. 'en',
   // 'ja'), but `language` as stored in word_state/passed by callers may be the raw native-name
   // string collected during onboarding (e.g. '日本語') to preserve compatibility with exposure

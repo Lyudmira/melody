@@ -9,6 +9,5 @@ const withPWA = nextPWA({
 
 export default withPWA({
   output: process.env.DOCKER === 'true' ? 'standalone' : undefined,
-  serverExternalPackages: ['better-sqlite3'],
   reactStrictMode: true,
 });

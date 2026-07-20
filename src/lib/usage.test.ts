@@ -1,51 +1,62 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createTestPostgres } from './test-postgres';
+import { authorizeQuestionStage, getUsageStatus, redeemPromoCode, reserveQuestion } from './usage';
 
-const directories: string[] = [];
+const pools: Array<{ end(): Promise<void> }> = [];
+const setup = async () => { const { pool } = await createTestPostgres(); pools.push(pool); return pool; };
+const user = async (pool: Awaited<ReturnType<typeof setup>>, id = randomUUID()) => { await pool.query('INSERT INTO users(id) VALUES($1)', [id]); return id; };
+const hash = (code: string) => createHash('sha256').update(code.trim().toUpperCase()).digest('hex');
 
-const loadUsage = async () => {
-  const directory = mkdtempSync(path.join(tmpdir(), 'melody-usage-'));
-  directories.push(directory);
-  vi.resetModules();
-  vi.stubEnv('MELODY_USAGE_DB_PATH', path.join(directory, 'usage.sqlite'));
-  return import('./usage');
-};
+describe('PostgreSQL usage, question runs, and promo redemption', () => {
+  afterEach(async () => { await Promise.all(pools.splice(0).map((pool) => pool.end())); });
 
-describe('server usage limits and promos', () => {
-  beforeEach(() => vi.useFakeTimers({ now: new Date('2026-07-16T12:00:00Z') }));
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllEnvs();
-    for (const directory of directories.splice(0)) rmSync(directory, { force: true, recursive: true });
+  it('does not exceed the per-user quota under concurrent reservations', async () => {
+    const pool = await setup(); const accountKey = await user(pool); const identity = { accountKey, isAdmin: false };
+    const results = await Promise.all(Array.from({ length: 20 }, () => reserveQuestion(identity, pool)));
+    expect(results.filter((result) => result.allowed)).toHaveLength(10);
+    expect((await getUsageStatus(identity, pool)).userUsed).toBe(10);
   });
 
-  it('limits a free account to ten accepted questions per UTC day', async () => {
-    const usage = await loadUsage();
-    const identity = { accountKey: 'google:user-1', isAdmin: false };
-    for (let index = 0; index < 10; index += 1) expect(usage.reserveQuestion(identity).allowed).toBe(true);
-    const blocked = usage.reserveQuestion(identity);
-    expect(blocked).toMatchObject({ allowed: false, reason: 'user-limit' });
-    expect(usage.getUsageStatus(identity).userUsed).toBe(10);
+  it('rejects the 501st free reservation at the global limit across users', async () => {
+    const pool = await setup();
+    const accountKeys = Array.from({ length: 501 }, () => randomUUID());
+    const placeholders = accountKeys.map((_, index) => `($${index + 1})`).join(',');
+    await pool.query(`INSERT INTO users(id) VALUES ${placeholders}`, accountKeys);
+    const results = await Promise.all(accountKeys.map((accountKey) => reserveQuestion({ accountKey, isAdmin: false }, pool)));
+    expect(results.slice(0, 500).every((result) => result.allowed)).toBe(true);
+    expect(results[500]).toMatchObject({ allowed: false, reason: 'global-limit' });
+    expect((await getUsageStatus({ accountKey: accountKeys[500], isAdmin: false }, pool)).globalUsed).toBe(500);
+  }, 30_000);
+
+  it('keeps administrators and active members unlimited without incrementing free counts', async () => {
+    const pool = await setup(); const admin = await user(pool); const member = await user(pool);
+    await pool.query(`INSERT INTO memberships(user_id,source,status,ends_at) VALUES($1,'manual','active',$2)`, [member, new Date(Date.now() + 15 * 86_400_000)]);
+    await Promise.all([reserveQuestion({ accountKey: admin, isAdmin: true }, pool), reserveQuestion({ accountKey: member, isAdmin: false }, pool)]);
+    expect((await getUsageStatus({ accountKey: admin, isAdmin: true }, pool)).userUsed).toBe(0);
+    expect((await getUsageStatus({ accountKey: member, isAdmin: false }, pool)).userUsed).toBe(0);
   });
 
-  it('lets administrators bypass quota accounting', async () => {
-    const usage = await loadUsage();
-    const identity = { accountKey: 'credentials:admin:owner', isAdmin: true };
-    for (let index = 0; index < 12; index += 1) expect(usage.reserveQuestion(identity).allowed).toBe(true);
-    expect(usage.getUsageStatus(identity).userUsed).toBe(0);
+  it('enforces stage single-use, expiry, cross-user isolation, and direct/pipeline exclusivity', async () => {
+    const pool = await setup(); const owner = await user(pool); const other = await user(pool);
+    const reservation = await reserveQuestion({ accountKey: owner, isAdmin: false }, pool); if (!reservation.allowed) throw new Error('expected reservation');
+    expect(await authorizeQuestionStage(other, reservation.requestToken, 'source', pool)).toBe(false);
+    expect(await authorizeQuestionStage(owner, reservation.requestToken, 'source', pool)).toBe(true);
+    expect(await authorizeQuestionStage(owner, reservation.requestToken, 'source', pool)).toBe(false);
+    expect(await authorizeQuestionStage(owner, reservation.requestToken, 'preamble', pool)).toBe(true);
+    expect(await authorizeQuestionStage(owner, reservation.requestToken, 'direct', pool)).toBe(false);
+    const expired = await reserveQuestion({ accountKey: other, isAdmin: false }, pool); if (!expired.allowed) throw new Error('expected reservation');
+    await pool.query(`UPDATE question_runs SET expires_at = $1 WHERE user_id = $2`, [new Date(Date.now() - 3_600_000), other]);
+    expect(await authorizeQuestionStage(other, expired.requestToken, 'direct', pool)).toBe(false);
   });
 
-  it('accepts each pipeline stage once and keeps direct mode isolated', async () => {
-    const usage = await loadUsage();
-    const identity = { accountKey: 'github:42', isAdmin: false };
-    const reservation = usage.reserveQuestion(identity);
-    if (!reservation.allowed) throw new Error('Expected reservation');
-    expect(usage.authorizeQuestionStage(identity.accountKey, reservation.requestToken, 'source')).toBe(true);
-    expect(usage.authorizeQuestionStage(identity.accountKey, reservation.requestToken, 'source')).toBe(false);
-    expect(usage.authorizeQuestionStage(identity.accountKey, reservation.requestToken, 'preamble')).toBe(true);
-    expect(usage.authorizeQuestionStage(identity.accountKey, reservation.requestToken, 'html')).toBe(true);
-    expect(usage.authorizeQuestionStage(identity.accountKey, reservation.requestToken, 'direct')).toBe(false);
+  it('redeems one-use promos once under concurrency and stacks after the latest active membership', async () => {
+    const pool = await setup(); const accountKey = await user(pool); const code = 'MELODY-CONCURRENT';
+    await pool.query(`INSERT INTO memberships(user_id,source,status,ends_at) VALUES($1,'manual','active',$2)`, [accountKey, new Date(Date.now() + 15 * 86_400_000)]);
+    await pool.query(`INSERT INTO promo_codes(code_hash,duration_days,max_redemptions) VALUES($1,30,1)`, [hash(code)]);
+    const results = await Promise.all([redeemPromoCode(accountKey, code, pool), redeemPromoCode(accountKey, code, pool)]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    const success = results.find((result) => result.ok); if (!success?.ok) throw new Error('expected redemption');
+    expect(success.membershipExpiresAt).toBeGreaterThan(Date.now() + 44 * 86_400_000);
   });
 });

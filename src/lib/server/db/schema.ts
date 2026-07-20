@@ -369,6 +369,26 @@ export const promoRedemptions = pgTable('promo_redemptions', {
   index('promo_redemptions_user_idx').on(table.userId),
 ]);
 
+export const questionRuns = pgTable('question_runs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  check('question_runs_token_hash_format', sql`${table.tokenHash} ~ '^[0-9a-f]{64}$'`),
+  index('question_runs_user_expiry_idx').on(table.userId, table.expiresAt),
+]);
+
+export const questionRunStages = pgTable('question_run_stages', {
+  runId: uuid('run_id').notNull().references(() => questionRuns.id, { onDelete: 'cascade' }),
+  stage: text('stage').notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.runId, table.stage] }),
+  check('question_run_stages_stage_check', sql`${table.stage} in ('direct', 'html', 'preamble', 'source')`),
+]);
+
 export const generationRuns = pgTable('generation_runs', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

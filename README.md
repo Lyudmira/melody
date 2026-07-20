@@ -59,11 +59,11 @@ Pass a different positive duration in days when needed:
 npm run promo:create -- 30
 ```
 
-Users redeem codes in Settings. Each code can be redeemed once, and the membership period is added after the account's current membership expiry. Usage, membership, and hashed promo records are stored in `data/melody.sqlite`; keep the `data` directory persistent and out of version control. Override its location with `MELODY_USAGE_DB_PATH` or its parent directory with `MELODY_SERVER_DATA_DIR`.
+Users redeem codes in Settings. Each code can be redeemed once per account subject to its configured redemption limit, and the membership period is added after the account's latest active membership expiry. Usage, membership, and hashed promo records are stored in PostgreSQL through `DATABASE_URL`; plaintext promo codes are printed only when created.
 
 ## Learner lexicon
 
-Melody tracks a per-account, per-language word state (reading and production exposure counts) on the server, stored separately in `data/melody-lexicon.sqlite`; override its location with `MELODY_LEXICON_DB_PATH`. Word tokenization uses the built-in ECMAScript `Intl.Segmenter`, so no external tokenizer dependency or service is required for any supported language, including Chinese and Japanese. A word is considered known once it has been read roughly six times (the incidental-acquisition threshold from second-language reading research) or produced once by the learner.
+Melody tracks per-account, per-language word state (reading and production exposure counts) on the PostgreSQL server configured by `DATABASE_URL`. Word tokenization uses the built-in ECMAScript `Intl.Segmenter`, so no external tokenizer dependency or service is required for any supported language, including Chinese and Japanese. A word is considered known once it has been read roughly six times (the incidental-acquisition threshold from second-language reading research) or produced once by the learner.
 
 ## Development
 

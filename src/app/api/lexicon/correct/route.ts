@@ -40,7 +40,7 @@ export const POST = auth(async (request) => {
   const text = body.text;
   const accountKey = accessIdentity(request.auth).accountKey;
   const words = tokenizeWords(text, body.language);
-  const known = assessWordsKnown(accountKey, body.language, words, (body.knownLanguages as string[] | undefined) || []);
+  const known = await assessWordsKnown(accountKey, body.language, words, (body.knownLanguages as string[] | undefined) || []);
 
   const flagged = new Set<string>();
   for (const raw of words) {
