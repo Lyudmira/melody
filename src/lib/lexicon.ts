@@ -30,19 +30,18 @@ const normalizeWords = (words: string[]) => {
 };
 const wordEventKey = (eventId: string, language: string, word: string, kind: WordExposureKind) => `${eventId}:${createHash('sha256').update(`${language}\0${word}\0${kind}`).digest('hex')}`;
 
-export const recordWordExposures = async (accountKey: string, language: string, words: string[], kind: WordExposureKind, eventId: string, database?: UsageDatabase) => {
+export const recordWordExposuresInTransaction = async (client: UsageDatabaseClient, accountKey: string, language: string, words: string[], kind: WordExposureKind, eventId: string, messageId?: string) => {
   const counted = normalizeWords(words);
   if (!counted.size) return 0;
-  return transaction(database ?? await defaultDatabase(), async (client) => {
-    const accepted: Array<{ count: number; displayWord: string; word: string }> = [];
+  const accepted: Array<{ count: number; displayWord: string; word: string }> = [];
     for (const [word, value] of counted) {
       const eventKey = wordEventKey(eventId, language, word, kind);
       const previous = await client.query(`SELECT id FROM learning_exposure_events WHERE user_id = $1 AND event_key = $2`, [accountKey, eventKey]);
       if (previous.rows.length) continue;
       const event = await client.query(`
-        INSERT INTO learning_exposure_events (user_id, event_key, event_type, language, normalized_word, count)
-        VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (user_id, event_key) DO NOTHING RETURNING id
-      `, [accountKey, eventKey, `word-${kind}`, language, word, value.count]);
+        INSERT INTO learning_exposure_events (user_id, event_key, event_type, language, normalized_word, message_id, count)
+        VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (user_id, event_key) DO NOTHING RETURNING id
+      `, [accountKey, eventKey, `word-${kind}`, language, word, messageId ?? null, value.count]);
       if (event.rows.length === 1) accepted.push({ ...value, word });
     }
     if (!accepted.length) return 0;
@@ -68,9 +67,10 @@ export const recordWordExposures = async (accountKey: string, language: string, 
         last_production_at = coalesce(EXCLUDED.last_production_at, word_states.last_production_at),
         updated_at = now()
     `, [accountKey, language, kind, ...values]);
-    return accepted.length;
-  });
+  return accepted.length;
 };
+
+export const recordWordExposures = async (accountKey: string, language: string, words: string[], kind: WordExposureKind, eventId: string, database?: UsageDatabase) => transaction(database ?? await defaultDatabase(), (client) => recordWordExposuresInTransaction(client, accountKey, language, words, kind, eventId));
 
 export const getWordStates = async (accountKey: string, language: string, words: string[], database?: UsageDatabase): Promise<Record<string, WordState>> => {
   const unique = [...new Set(words.map((word) => word.trim().toLocaleLowerCase()).filter(Boolean))];

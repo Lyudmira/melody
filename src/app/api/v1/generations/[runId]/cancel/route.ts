@@ -1,0 +1,3 @@
+import { apiJson,withV1Auth } from '@/lib/server/workspace/api';import { GenerationNotFoundError,GenerationRepository } from '@/lib/server/generation/repository';
+export const runtime='nodejs';export const dynamic='force-dynamic';
+export const POST=withV1Auth(async(request,requestId)=>{const runId=new URL(request.url).pathname.split('/').filter(Boolean).at(-2)!;try{return apiJson(requestId,await new GenerationRepository().cancel(request.auth.user.id,runId),202);}catch(error){if(error instanceof GenerationNotFoundError)return apiJson(requestId,{error:{code:'not_found',message:'Resource not found',requestId}},404);throw error;}});

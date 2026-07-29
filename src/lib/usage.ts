@@ -88,7 +88,7 @@ export const getUsageStatus = async (identity: AccessIdentity, database?: UsageD
   return statusSnapshot(database, identity, utcDay(now), now);
 };
 
-async function consumeQuestionInTransaction(client: UsageDatabaseClient, identity: AccessIdentity, now: Date): Promise<ConsumeQuestionResult> {
+export async function consumeQuestionInTransaction(client: UsageDatabaseClient, identity: AccessIdentity, now: Date): Promise<ConsumeQuestionResult> {
   const day = utcDay(now);
   await client.query(`INSERT INTO quota_global_daily (quota_date) VALUES ($1) ON CONFLICT (quota_date) DO NOTHING`, [day]);
   await client.query(`SELECT quota_date FROM quota_global_daily WHERE quota_date = $1 FOR UPDATE`, [day]);

@@ -52,6 +52,22 @@ services:
     volumes:
       - ./data:/app/data
 
+  generation-worker:
+    build: .
+    restart: unless-stopped
+    command: npm run worker:generation
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    env_file:
+      - .env.local
+    environment:
+      DATABASE_URL: postgresql://melody:melody@postgres:5432/melody
+      S3_ENDPOINT: http://minio:9000
+
+
 volumes:
   melody-postgres:
   melody-minio:

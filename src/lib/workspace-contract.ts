@@ -58,6 +58,18 @@ export const sessionListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30), search: z.string().trim().max(200).optional(),
 });
 export const messageListQuerySchema = z.object({ cursor: z.string().optional(), limit: z.coerce.number().int().min(1).max(200).default(100) });
+export const messageAppendSchema = z.object({
+  attachmentIds: z.array(z.string().uuid()).max(20).optional(),
+  clientRequestId: z.string().trim().min(1).max(200).optional(),
+  content: z.string().max(2_000_000),
+  fromModel: z.string().max(500).optional(),
+  metadata: z.record(z.unknown()).optional(),
+  parentId: z.string().uuid().optional(),
+  preamble: z.string().max(2_000_000).optional(),
+  role: z.enum(['system', 'user', 'assistant']),
+  sourceContent: z.string().max(2_000_000).optional(),
+  status: z.enum(['pending', 'streaming', 'completed', 'failed', 'cancelled']).optional(),
+}).strict();
 export const forkSessionSchema = z.object({ throughMessageId: z.string().uuid(), title: z.string().trim().min(1).max(500).optional() }).strict();
 
 export interface SettingsDto { settings: SettingsValue; version: number; updatedAt: string }

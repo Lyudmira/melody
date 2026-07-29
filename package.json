@@ -24,7 +24,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
-    "objects:cleanup": "tsx scripts/objects-cleanup.ts"
+    "objects:cleanup": "tsx scripts/objects-cleanup.ts",
+    "worker:generation": "tsx src/worker/generation.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "1.11.2",

@@ -92,3 +92,14 @@ Docker:
 ```bash
 docker compose up --build -d
 ```
+
+### Durable generation worker
+
+Apply database migrations before starting the application, then run the PostgreSQL-backed generation worker separately:
+
+```bash
+npm run db:migrate
+npm run worker:generation
+```
+
+The worker does not run migrations. Lease, polling, and checkpoint thresholds can be configured with `GENERATION_LEASE_MS`, `GENERATION_POLL_MS`, `GENERATION_CHECKPOINT_MS`, and `GENERATION_CHECKPOINT_BYTES`.

@@ -17,6 +17,7 @@ export interface SessionRecord {
   id: string;
   parentSessionId?: string;
   pinned: boolean;
+  serverId?: string;
   systemPrompt?: string;
   title: string;
   updatedAt: number;
@@ -31,6 +32,7 @@ export interface MessageRecord {
   parentId?: string;
   preamble?: string;
   role: 'assistant' | 'system' | 'user';
+  serverId?: string;
   sessionId: string;
   sourceContent?: string;
   updatedAt: number;
@@ -42,6 +44,7 @@ export interface AttachmentRecord {
   id: string;
   mime: string;
   name: string;
+  serverId?: string;
   size: number;
 }
 
