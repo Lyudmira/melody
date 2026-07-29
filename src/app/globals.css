@@ -55,3 +55,5 @@
 
 /* Word lookup popover */
 .wordLookupPopover{position:fixed;z-index:60;max-width:260px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:8px 12px;box-shadow:0 8px 24px rgba(43,38,30,.18);cursor:pointer;display:flex;flex-direction:column;gap:2px}.wordLookupPopover strong{font-size:14px}.wordLookupPopover small{color:var(--muted);font-size:12px;line-height:1.4}
+
+.billingPanel{display:grid;gap:10px;padding:14px;border-radius:14px;background:var(--soft)}.billingBalance{display:grid;gap:4px}.billingBalance small,.billingPanel>small{color:var(--muted);line-height:1.5}.billingActions,.billingPackages{display:flex;gap:8px;flex-wrap:wrap}.billingPackages .button{min-width:92px}.billingPanel .error{color:var(--danger)}
