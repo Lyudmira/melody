@@ -6,8 +6,8 @@ import { z } from 'zod';
 // price IDs below. Point counts and membership duration mirror the get-saas reference template
 // (see /tmp/get-saas/lib/stripe.ts) but are adapted to Melody's split memberships/points_balances
 // schema instead of columns on a single users row.
-export const PRO_PLAN_GIFTED_POINTS = 10_000;
-export const PRO_PLAN_MEMBERSHIP_DAYS = 30;
+export const ULTRA_PLAN_GIFTED_POINTS = 10_000;
+export const ULTRA_PLAN_MEMBERSHIP_DAYS = 30;
 
 export const POINTS_PACKAGES = {
   starter: { points: 5_000 },
@@ -19,7 +19,7 @@ export type PointsPackageId = keyof typeof POINTS_PACKAGES;
 const billingSchema = z.object({
   STRIPE_SECRET_KEY: z.string().min(1),
   STRIPE_WEBHOOK_SECRET: z.string().min(1),
-  STRIPE_PRO_PRICE_ID: z.string().min(1),
+  STRIPE_ULTRA_PRICE_ID: z.string().min(1),
   STRIPE_POINTS_STARTER_PRICE_ID: z.string().min(1),
   STRIPE_POINTS_POPULAR_PRICE_ID: z.string().min(1),
   STRIPE_POINTS_PREMIUM_PRICE_ID: z.string().min(1),
@@ -28,7 +28,7 @@ const billingSchema = z.object({
 export interface BillingConfig {
   secretKey: string;
   webhookSecret: string;
-  proPriceId: string;
+  ultraPriceId: string;
   pointsPriceIds: Record<PointsPackageId, string>;
 }
 
@@ -37,7 +37,7 @@ export const getBillingConfig = (): BillingConfig => {
   return {
     secretKey: env.STRIPE_SECRET_KEY,
     webhookSecret: env.STRIPE_WEBHOOK_SECRET,
-    proPriceId: env.STRIPE_PRO_PRICE_ID,
+    ultraPriceId: env.STRIPE_ULTRA_PRICE_ID,
     pointsPriceIds: {
       starter: env.STRIPE_POINTS_STARTER_PRICE_ID,
       popular: env.STRIPE_POINTS_POPULAR_PRICE_ID,

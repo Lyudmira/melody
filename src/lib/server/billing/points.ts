@@ -31,7 +31,7 @@ const shape = (row: BalanceRow | undefined): PointsBalance => {
 // Lazily expire gifted points inside an already-open transaction holding a row lock. Called on
 // every balance read/mutation path so a lapsed subscription's gifted points stop counting the
 // moment they are next touched, without a scheduled job. Writes an 'expire' ledger row for audit.
-async function expireGiftedIfLapsed(client: UsageDatabaseClient, userId: string, now: Date, row: BalanceRow | undefined): Promise<BalanceRow | undefined> {
+export async function expireGiftedIfLapsedInTransaction(client: UsageDatabaseClient, userId: string, now: Date, row: BalanceRow | undefined): Promise<BalanceRow | undefined> {
   if (!row) return row;
   const expireAt = row.gifted_points_expire_at === null ? null : new Date(row.gifted_points_expire_at);
   if (expireAt === null || expireAt.getTime() > now.getTime() || row.gifted_points <= 0) return row;
@@ -43,7 +43,7 @@ async function expireGiftedIfLapsed(client: UsageDatabaseClient, userId: string,
 
 async function lockedBalance(client: UsageDatabaseClient, userId: string, now: Date): Promise<BalanceRow | undefined> {
   const existing = await client.query<BalanceRow>(`SELECT purchased_points, gifted_points, gifted_points_expire_at FROM points_balances WHERE user_id = $1 FOR UPDATE`, [userId]);
-  return expireGiftedIfLapsed(client, userId, now, existing.rows[0]);
+  return expireGiftedIfLapsedInTransaction(client, userId, now, existing.rows[0]);
 }
 
 export const getPointsBalance = async (userId: string, database?: UsageDatabase): Promise<PointsBalance> => transaction(database ?? await defaultDatabase(), async (client) => {
@@ -93,7 +93,8 @@ export const grantPoints = async (input: GrantPointsInput, database?: UsageDatab
 
 // Spend points, drawing gifted points first (they expire, so use them before purchased) then
 // purchased, matching the get-saas usePoints ordering. Writes one ledger row per bucket touched.
-export const consumePoints = async (userId: string, amount: number, description: string, database?: UsageDatabase): Promise<PointsBalance> => transaction(database ?? await defaultDatabase(), async (client) => {
+
+export async function consumePointsInTransaction(client: UsageDatabaseClient, userId: string, amount: number, description: string): Promise<PointsBalance> {
   const now = new Date();
   if (amount <= 0) throw new Error('consumePoints requires a positive amount');
   const current = shape(await lockedBalance(client, userId, now));
@@ -107,4 +108,6 @@ export const consumePoints = async (userId: string, amount: number, description:
   if (giftedUsed > 0) await client.query(`INSERT INTO points_ledger (user_id, points, points_type, action, description) VALUES ($1, $2, 'gifted', 'use', $3)`, [userId, -giftedUsed, description]);
   if (purchasedUsed > 0) await client.query(`INSERT INTO points_ledger (user_id, points, points_type, action, description) VALUES ($1, $2, 'purchased', 'use', $3)`, [userId, -purchasedUsed, description]);
   return shape(await lockedBalance(client, userId, now));
-});
+}
+
+export const consumePoints = async (userId: string, amount: number, description: string, database?: UsageDatabase): Promise<PointsBalance> => transaction(database ?? await defaultDatabase(), (client) => consumePointsInTransaction(client, userId, amount, description));

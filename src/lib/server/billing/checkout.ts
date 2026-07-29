@@ -27,7 +27,7 @@ export const createSubscriptionCheckout = async (input: CreateCheckoutInput): Pr
   const session = await stripe.checkout.sessions.create({
     customer: customerId,
     mode: 'subscription',
-    line_items: [{ price: getBillingConfig().proPriceId, quantity: 1 }],
+    line_items: [{ price: getBillingConfig().ultraPriceId, quantity: 1 }],
     success_url: `${input.appUrl}/settings?billing=success`,
     cancel_url: `${input.appUrl}/settings?billing=cancelled`,
     metadata: { userId: input.userId, type: 'subscription' },

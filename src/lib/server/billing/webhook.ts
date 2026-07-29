@@ -1,6 +1,6 @@
 import 'server-only';
 import type Stripe from 'stripe';
-import { getBillingConfig, PRO_PLAN_GIFTED_POINTS, pointsPackageForPriceId, POINTS_PACKAGES } from './config';
+import { getBillingConfig, ULTRA_PLAN_GIFTED_POINTS, pointsPackageForPriceId, POINTS_PACKAGES } from './config';
 import { getStripe } from './stripe';
 import { findUserByStripeCustomer, upsertBillingMembership } from './memberships';
 import { grantPoints } from './points';
@@ -15,7 +15,7 @@ export const verifyStripeWebhook = (payload: string, signature: string | null): 
   catch { throw new InvalidSignatureError(); }
 };
 
-const proSubscriptionItem = (subscription: Stripe.Subscription) => subscription.items.data.find((item) => item.price.id === getBillingConfig().proPriceId);
+const proSubscriptionItem = (subscription: Stripe.Subscription) => subscription.items.data.find((item) => item.price.id === getBillingConfig().ultraPriceId);
 
 const subscriptionPeriodEnd = (subscription: Stripe.Subscription): Date | null => {
   const end = proSubscriptionItem(subscription)?.current_period_end;
@@ -70,7 +70,7 @@ async function handleInvoicePaid(invoice: Stripe.Invoice, event: Stripe.Event) {
   if (!userId) return;
   const periodEnd = subscriptionPeriodEnd(subscription);
   if (!proSubscriptionItem(subscription) || !periodEnd) {
-    console.error('Stripe webhook: paid subscription does not contain the configured Pro price', { eventId: event.id, subscriptionId });
+    console.error('Stripe webhook: paid subscription does not contain the configured Ultra price', { eventId: event.id, subscriptionId });
     return;
   }
   const membership = await upsertBillingMembership({
@@ -82,9 +82,9 @@ async function handleInvoicePaid(invoice: Stripe.Invoice, event: Stripe.Event) {
   });
   await grantPoints({
     userId,
-    points: PRO_PLAN_GIFTED_POINTS,
+    points: ULTRA_PLAN_GIFTED_POINTS,
     pointsType: 'gifted',
-    description: invoice.billing_reason === 'subscription_create' ? 'Subscribed to the Pro plan' : 'Pro plan renewal',
+    description: invoice.billing_reason === 'subscription_create' ? 'Subscribed to the Ultra plan' : 'Ultra plan renewal',
     membershipId: membership.id,
     giftedExpiresAt: periodEnd,
     stripeEventId: event.id,

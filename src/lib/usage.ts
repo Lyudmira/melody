@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type * as schema from './server/db/schema';
+import { availableGenerationPointsInTransaction, settleGenerationCharge, generationPointsCost } from './server/billing/metering';
 
-export const FREE_DAILY_USER_LIMIT = 10;
+export const FREE_DAILY_USER_POINTS = 100;
 export const FREE_DAILY_GLOBAL_LIMIT = 500;
 export const PROMO_MEMBERSHIP_DAYS = 30;
 const QUESTION_RUN_TTL_MS = 30 * 60 * 1000;
@@ -19,6 +20,9 @@ export interface UsageStatus {
   userLimit: number;
   userRemaining: number | null;
   userUsed: number;
+  freePointsLimit: number;
+  freePointsRemaining: number;
+  freePointsUsed: number;
 }
 export type ConsumeQuestionResult = { allowed: true; status: UsageStatus } | { allowed: false; reason: 'global-limit' | 'user-limit'; status: UsageStatus };
 export type QuestionStage = 'direct' | 'html' | 'preamble' | 'source';
@@ -57,10 +61,11 @@ async function statusSnapshot(database: UsageQueryable, identity: AccessIdentity
     WHERE user_id = $1 AND status = 'active' AND (ends_at IS NULL OR ends_at > $2)
     ${lockMembership ? 'FOR SHARE' : ''}
   `, [identity.accountKey, now]);
-  const counts = await database.query<{ global_used: number; user_used: number }>(`
+  const counts = await database.query<{ global_used: number; user_used: number; points_used: number }>(`
     SELECT
       coalesce((SELECT accepted_count FROM quota_global_daily WHERE quota_date = $1), 0)::int AS global_used,
-      coalesce((SELECT accepted_count FROM quota_daily WHERE user_id = $2 AND quota_date = $1), 0)::int AS user_used
+      coalesce((SELECT accepted_count FROM quota_daily WHERE user_id = $2 AND quota_date = $1), 0)::int AS user_used,
+      coalesce((SELECT points_used FROM quota_daily WHERE user_id = $2 AND quota_date = $1), 0)::int AS points_used
   `, [day, identity.accountKey]);
   const expiryValues = membership.rows.map((row) => toMilliseconds(row.ends_at));
   const membershipExpiresAt = expiryValues.includes(null) ? null : expiryValues.length ? Math.max(...expiryValues as number[]) : null;
@@ -68,6 +73,7 @@ async function statusSnapshot(database: UsageQueryable, identity: AccessIdentity
   const globalUsed = counts.rows[0]?.global_used ?? 0;
   const userUsed = counts.rows[0]?.user_used ?? 0;
   const unlimited = identity.isAdmin || isMember;
+  const freePointsUsed = counts.rows[0]?.points_used ?? 0;
   return {
     day,
     globalLimit: FREE_DAILY_GLOBAL_LIMIT,
@@ -76,9 +82,12 @@ async function statusSnapshot(database: UsageQueryable, identity: AccessIdentity
     isAdmin: identity.isAdmin,
     isMember,
     membershipExpiresAt,
-    userLimit: FREE_DAILY_USER_LIMIT,
-    userRemaining: unlimited ? null : Math.max(0, FREE_DAILY_USER_LIMIT - userUsed),
+    userLimit: FREE_DAILY_USER_POINTS,
+    userRemaining: unlimited ? null : Math.max(0, FREE_DAILY_USER_POINTS - freePointsUsed),
     userUsed,
+    freePointsLimit: FREE_DAILY_USER_POINTS,
+    freePointsRemaining: Math.max(0, FREE_DAILY_USER_POINTS - freePointsUsed),
+    freePointsUsed,
   };
 }
 
@@ -97,10 +106,11 @@ export async function consumeQuestionInTransaction(client: UsageDatabaseClient, 
   const status = await statusSnapshot(client, identity, day, now, true);
   if (status.isAdmin || status.isMember) return { allowed: true, status };
   if (status.globalUsed >= FREE_DAILY_GLOBAL_LIMIT) return { allowed: false, reason: 'global-limit', status };
-  if (status.userUsed >= FREE_DAILY_USER_LIMIT) return { allowed: false, reason: 'user-limit', status };
+  const available = await availableGenerationPointsInTransaction(client, identity.accountKey, now);
+  if (available.totalPoints <= 0) return { allowed: false, reason: 'user-limit', status };
   await client.query(`UPDATE quota_global_daily SET accepted_count = accepted_count + 1, updated_at = $2 WHERE quota_date = $1`, [day, now]);
   await client.query(`UPDATE quota_daily SET accepted_count = accepted_count + 1, updated_at = $3 WHERE user_id = $1 AND quota_date = $2`, [identity.accountKey, day, now]);
-  return { allowed: true, status: { ...status, globalUsed: status.globalUsed + 1, userUsed: status.userUsed + 1, globalRemaining: FREE_DAILY_GLOBAL_LIMIT - status.globalUsed - 1, userRemaining: FREE_DAILY_USER_LIMIT - status.userUsed - 1 } };
+  return { allowed: true, status: { ...status, globalUsed: status.globalUsed + 1, userUsed: status.userUsed + 1, globalRemaining: FREE_DAILY_GLOBAL_LIMIT - status.globalUsed - 1 } };
 }
 
 export const consumeQuestion = async (identity: AccessIdentity, database?: UsageDatabase): Promise<ConsumeQuestionResult> => transaction(database ?? await defaultDatabase(), (client) => consumeQuestionInTransaction(client, identity, new Date()));
@@ -151,4 +161,19 @@ export const redeemPromoCode = async (accountKey: string, code: string, database
   await client.query(`INSERT INTO promo_redemptions (promo_code_id, user_id, membership_id, redeemed_at) VALUES ($1, $2, $3, $4)`, [row.id, accountKey, insertedMembership.rows[0].id, now]);
   await client.query(`UPDATE promo_codes SET redemption_count = redemption_count + 1 WHERE id = $1`, [row.id]);
   return { ok: true, membershipExpiresAt: membershipExpiresAt.getTime() };
+});
+
+
+export interface QuestionStageSettlement { inputTokens: number; outputTokens: number; points: number; freePointsUsed: number; balancePointsUsed: number; unpaidPoints: number }
+
+export const settleQuestionStage = async (identity: AccessIdentity, requestToken: string, stage: QuestionStage, inputTokens: number, outputTokens: number, database?: UsageDatabase): Promise<QuestionStageSettlement> => transaction(database ?? await defaultDatabase(), async (client) => {
+  const run = await client.query<{ id: string }>('SELECT id FROM question_runs WHERE token_hash=$1 AND user_id=$2 FOR UPDATE', [hashToken(requestToken), identity.accountKey]);
+  if (!run.rows[0]) throw new Error('Question run not found for settlement');
+  const existing = await client.query<{ input_tokens: number | null; output_tokens: number | null; points_cost: number | null; free_points_used: number | null; balance_points_used: number | null }>('SELECT input_tokens,output_tokens,points_cost,free_points_used,balance_points_used FROM question_run_stages WHERE run_id=$1 AND stage=$2 FOR UPDATE', [run.rows[0].id, stage]);
+  if (!existing.rows[0]) throw new Error('Question stage was not authorized');
+  if (existing.rows[0].points_cost !== null) return { inputTokens: existing.rows[0].input_tokens ?? 0, outputTokens: existing.rows[0].output_tokens ?? 0, points: existing.rows[0].points_cost, freePointsUsed: existing.rows[0].free_points_used ?? 0, balancePointsUsed: existing.rows[0].balance_points_used ?? 0, unpaidPoints: 0 };
+  const status = await statusSnapshot(client, identity, utcDay(), new Date(), true);
+  const charge = status.isAdmin || status.isMember ? { ...generationPointsCost(inputTokens, outputTokens), points: 0, freePointsUsed: 0, balancePointsUsed: 0, unpaidPoints: 0 } : await settleGenerationCharge(client, identity.accountKey, inputTokens, outputTokens, `Generation ${stage} usage`);
+  await client.query('UPDATE question_run_stages SET input_tokens=$3,output_tokens=$4,points_cost=$5,free_points_used=$6,balance_points_used=$7,settled_at=now() WHERE run_id=$1 AND stage=$2', [run.rows[0].id, stage, charge.inputTokens, charge.outputTokens, charge.points, charge.freePointsUsed, charge.balancePointsUsed]);
+  return charge;
 });

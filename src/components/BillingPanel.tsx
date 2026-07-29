@@ -6,6 +6,9 @@ interface BillingOverview {
   billingConfigured: boolean;
   giftedPoints: number;
   giftedPointsExpireAt: number | null;
+  generationPoints: { freePointsRemaining: number; balancePoints: number; totalPoints: number };
+  dailyFreePoints: number;
+  rates: { inputPer1kTokens: number; outputPer1kTokens: number };
   packages: Array<{ id: 'starter' | 'popular' | 'premium'; points: number }>;
   purchasedPoints: number;
   totalPoints: number;
@@ -60,13 +63,15 @@ export default function BillingPanel({ isMember, onReturn }: { isMember: boolean
 
   return <div className="billingPanel">
     <div className="billingBalance">
-      <strong>{overview.totalPoints.toLocaleString()} points</strong>
+      <strong>{overview.generationPoints.totalPoints.toLocaleString()} available generation points</strong>
+      <small>{overview.generationPoints.freePointsRemaining.toLocaleString()} free today · {overview.totalPoints.toLocaleString()} account balance</small>
       <small>{overview.giftedPoints.toLocaleString()} gifted · {overview.purchasedPoints.toLocaleString()} purchased</small>
       {overview.giftedPointsExpireAt&&<small>Gifted points expire {new Date(overview.giftedPointsExpireAt).toLocaleString()}.</small>}
+      <small>Usage: {overview.rates.inputPer1kTokens} points / 1K input tokens · {overview.rates.outputPer1kTokens} points / 1K output tokens</small>
     </div>
     {overview.billingConfigured?<>
       <div className="billingActions">
-        {!isMember&&<button className="button primary" disabled={!!busy} onClick={()=>void openSession('/api/v1/billing/checkout',{kind:'subscription'},'subscription')} type="button">{busy==='subscription'?'Opening…':'Subscribe to Pro'}</button>}
+        {!isMember&&<button className="button primary" disabled={!!busy} onClick={()=>void openSession('/api/v1/billing/checkout',{kind:'subscription'},'subscription')} type="button">{busy==='subscription'?'Opening…':'Subscribe to Ultra'}</button>}
         {isMember&&<button className="button" disabled={!!busy} onClick={()=>void openSession('/api/v1/billing/portal',undefined,'portal')} type="button">{busy==='portal'?'Opening…':'Manage subscription'}</button>}
       </div>
       <small>One-time point packages</small>

@@ -303,12 +303,14 @@ export const quotaDaily = pgTable('quota_daily', {
   acceptedCount: integer('accepted_count').default(0).notNull(),
   reservedCount: integer('reserved_count').default(0).notNull(),
   tokenCount: bigint('token_count', { mode: 'number' }).default(0).notNull(),
+  pointsUsed: integer('points_used').default(0).notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.quotaDate] }),
   check('quota_daily_accepted_nonnegative', sql`${table.acceptedCount} >= 0`),
   check('quota_daily_reserved_nonnegative', sql`${table.reservedCount} >= 0`),
   check('quota_daily_tokens_nonnegative', sql`${table.tokenCount} >= 0`),
+  check('quota_daily_points_nonnegative', sql`${table.pointsUsed} >= 0`),
 ]);
 
 export const quotaGlobalDaily = pgTable('quota_global_daily', {
@@ -478,10 +480,17 @@ export const questionRuns = pgTable('question_runs', {
 export const questionRunStages = pgTable('question_run_stages', {
   runId: uuid('run_id').notNull().references(() => questionRuns.id, { onDelete: 'cascade' }),
   stage: text('stage').notNull(),
+  inputTokens: integer('input_tokens'),
+  outputTokens: integer('output_tokens'),
+  pointsCost: integer('points_cost'),
+  freePointsUsed: integer('free_points_used'),
+  balancePointsUsed: integer('balance_points_used'),
+  settledAt: timestamp('settled_at', { withTimezone: true }),
   usedAt: timestamp('used_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   primaryKey({ columns: [table.runId, table.stage] }),
   check('question_run_stages_stage_check', sql`${table.stage} in ('direct', 'html', 'preamble', 'source')`),
+  check('question_run_stages_usage_nonnegative', sql`coalesce(${table.inputTokens}, 0) >= 0 and coalesce(${table.outputTokens}, 0) >= 0 and coalesce(${table.pointsCost}, 0) >= 0 and coalesce(${table.freePointsUsed}, 0) >= 0 and coalesce(${table.balancePointsUsed}, 0) >= 0`),
 ]);
 
 export const generationRuns = pgTable('generation_runs', {

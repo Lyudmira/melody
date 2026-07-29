@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth';
 import { accessIdentity } from '@/lib/access';
 import { authorizeQuestionStage } from '@/lib/usage';
+import { includeStreamUsage, withUsageStreaming } from '@/lib/server/generation/metered-stream';
 import { getPreambleGatewayConfig } from '@/lib/config';
 import { appendLearnerProfilePrompt } from '@/lib/learner-profile';
 import { buildPreambleCompletionBody, FIRST_TURN_PREAMBLE_SYSTEM_PROMPT, MAX_PREAMBLE_QUESTION_LENGTH, PREAMBLE_SYSTEM_PROMPT } from '@/lib/preamble-generation';
@@ -22,13 +23,10 @@ export const POST = auth(async (request) => {
   if (!requestToken || !(await authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'preamble'))) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
   const config = getPreambleGatewayConfig();
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {
-    body: JSON.stringify(buildPreambleCompletionBody(body.question, body.firstTurn, config.model, appendLearnerProfilePrompt(body.firstTurn ? FIRST_TURN_PREAMBLE_SYSTEM_PROMPT : PREAMBLE_SYSTEM_PROMPT, typeof body.profilePrompt === 'string' ? body.profilePrompt : ''))),
+    body: JSON.stringify(includeStreamUsage(buildPreambleCompletionBody(body.question, body.firstTurn, config.model, appendLearnerProfilePrompt(body.firstTurn ? FIRST_TURN_PREAMBLE_SYSTEM_PROMPT : PREAMBLE_SYSTEM_PROMPT, typeof body.profilePrompt === 'string' ? body.profilePrompt : '')))),
     headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
     method: 'POST',
     signal: request.signal,
   });
-  return new Response(upstream.body, {
-    headers: { 'Cache-Control': 'no-cache', 'Content-Type': upstream.headers.get('content-type') || 'text/event-stream' },
-    status: upstream.status,
-  });
+  return withUsageStreaming(upstream, accessIdentity(request.auth), requestToken, 'preamble');
 });

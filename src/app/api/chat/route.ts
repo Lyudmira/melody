@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth';
 import { accessIdentity } from '@/lib/access';
 import { authorizeQuestionStage } from '@/lib/usage';
+import { includeStreamUsage, withUsageStreaming } from '@/lib/server/generation/metered-stream';
 import { getGatewayConfig } from '@/lib/config';
 import type { ReasoningEffort } from '@/types';
 import { searchContext, searchWeb } from '@/lib/web-search';
@@ -47,18 +48,15 @@ export const POST = auth(async (request) => {
     }
   }
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {
-    body: JSON.stringify({
+    body: JSON.stringify(includeStreamUsage({
       messages,
       model: body.model,
       ...(body.model.endsWith('-thinking') ? { reasoning_effort: body.reasoningEffort } : {}),
       stream: true,
-    }),
+    })),
     headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
     method: 'POST',
     signal: request.signal,
   });
-  return new Response(upstream.body, {
-    headers: { 'Cache-Control': 'no-cache', 'Content-Type': upstream.headers.get('content-type') || 'text/event-stream' },
-    status: upstream.status,
-  });
+  return withUsageStreaming(upstream, accessIdentity(request.auth), requestToken, 'source');
 });

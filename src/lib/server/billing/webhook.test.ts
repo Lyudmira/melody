@@ -13,8 +13,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('./config', () => ({
-  getBillingConfig: () => ({ proPriceId: 'price_pro', webhookSecret: 'whsec_test' }),
-  PRO_PLAN_GIFTED_POINTS: 10_000,
+  getBillingConfig: () => ({ ultraPriceId: 'price_ultra', webhookSecret: 'whsec_test' }),
+  ULTRA_PLAN_GIFTED_POINTS: 10_000,
   POINTS_PACKAGES: { starter: { points: 5_000 }, popular: { points: 10_000 }, premium: { points: 100_000 } },
   pointsPackageForPriceId: (priceId: string) => priceId === 'price_starter' ? 'starter' : null,
 }));
@@ -59,7 +59,7 @@ describe('Stripe billing webhook', () => {
     const periodEnd = Math.floor(Date.now() / 1000) + 86_400;
     mocks.retrieveSubscription.mockResolvedValue({
       id: 'sub_1', status: 'active', metadata: { melodyUserId: 'user_1' },
-      items: { data: [{ price: { id: 'price_pro' }, current_period_end: periodEnd }] },
+      items: { data: [{ price: { id: 'price_ultra' }, current_period_end: periodEnd }] },
     });
     await handleStripeWebhookEvent(event('invoice.paid', {
       billing_reason: 'subscription_cycle', customer: 'cus_1',

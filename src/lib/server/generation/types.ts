@@ -4,5 +4,7 @@ export type GenerationEventType = 'snapshot' | 'status' | 'preamble_delta' | 'so
 export interface GenerationEvent { sequence: number; type: GenerationEventType; payload: Record<string, unknown>; createdAt: string }
 export interface GenerationSnapshot { id: string; sessionId: string; requestMessageId: string; assistantMessageId: string; mode: GenerationMode; status: string; stage: string; checkpointVersion: number; sourceContent: string; htmlContent: string; preambleContent: string; titleCandidate: string | null; cancelRequestedAt: string | null; error: Record<string, unknown> | null; createdAt: string; updatedAt: string; completedAt: string | null }
 export interface Lease { jobId: string; runId: string; userId: string; token: string; version: number; attempt: number; maxAttempts: number }
+export interface ProviderUsage { inputTokens: number; outputTokens: number }
+export interface ProviderChunk { text?: string; usage?: ProviderUsage }
 export interface ProviderRequest { stage: 'source' | 'html' | 'direct' | 'preamble'; provider?: 'chat' | 'gemini'; body: unknown; signal: AbortSignal }
-export interface GenerationProvider { stream(request: ProviderRequest): AsyncIterable<string> }
+export interface GenerationProvider { stream(request: ProviderRequest): AsyncIterable<ProviderChunk> }

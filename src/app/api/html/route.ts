@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth';
 import { accessIdentity } from '@/lib/access';
 import { authorizeQuestionStage } from '@/lib/usage';
+import { includeStreamUsage, withUsageStreaming } from '@/lib/server/generation/metered-stream';
 import { getHtmlGatewayConfig } from '@/lib/config';
 import { buildHtmlCompletionBody, HTML_GENERATION_SYSTEM_PROMPT, MAX_HTML_SOURCE_LENGTH } from '@/lib/html-generation';
 
@@ -32,13 +33,10 @@ export const POST = auth(async (request) => {
   const config = getHtmlGatewayConfig();
   const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : HTML_GENERATION_SYSTEM_PROMPT;
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {
-    body: JSON.stringify(buildHtmlCompletionBody(body.content, config.model, systemPrompt)),
+    body: JSON.stringify(includeStreamUsage(buildHtmlCompletionBody(body.content, config.model, systemPrompt))),
     headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
     method: 'POST',
     signal: request.signal,
   });
-  return new Response(upstream.body, {
-    headers: { 'Cache-Control': 'no-cache', 'Content-Type': upstream.headers.get('content-type') || 'text/event-stream' },
-    status: upstream.status,
-  });
+  return withUsageStreaming(upstream, accessIdentity(request.auth), requestToken, 'html');
 });

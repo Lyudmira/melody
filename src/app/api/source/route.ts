@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth';
 import { accessIdentity } from '@/lib/access';
 import { authorizeQuestionStage } from '@/lib/usage';
+import { includeStreamUsage, withUsageStreaming } from '@/lib/server/generation/metered-stream';
 import { getGeminiSourceGatewayConfig } from '@/lib/config';
 import { buildSourceCompletionBody, SOURCE_GENERATION_SYSTEM_PROMPT } from '@/lib/source-generation';
 
@@ -25,9 +26,9 @@ export const POST = auth(async (request) => {
   const config = getGeminiSourceGatewayConfig();
   const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : SOURCE_GENERATION_SYSTEM_PROMPT;
   const upstream = await fetch(`${config.baseURL}/chat/completions`, {
-    body: JSON.stringify(buildSourceCompletionBody(messages, config.model, systemPrompt)),
+    body: JSON.stringify(includeStreamUsage(buildSourceCompletionBody(messages, config.model, systemPrompt))),
     headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
     method: 'POST', signal: request.signal,
   });
-  return new Response(upstream.body, { headers: { 'Cache-Control': 'no-cache', 'Content-Type': upstream.headers.get('content-type') || 'text/event-stream' }, status: upstream.status });
+  return withUsageStreaming(upstream, accessIdentity(request.auth), requestToken, 'source');
 });

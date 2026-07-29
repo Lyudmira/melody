@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+vi.mock('server-only', () => ({}));
 import { createTestPostgres } from './test-postgres';
 import { authorizeQuestionStage, getUsageStatus, redeemPromoCode, reserveQuestion } from './usage';
 
@@ -11,11 +12,13 @@ const hash = (code: string) => createHash('sha256').update(code.trim().toUpperCa
 describe('PostgreSQL usage, question runs, and promo redemption', () => {
   afterEach(async () => { await Promise.all(pools.splice(0).map((pool) => pool.end())); });
 
-  it('does not exceed the per-user quota under concurrent reservations', async () => {
+  it('allows multiple reservations while daily points remain', async () => {
     const pool = await setup(); const accountKey = await user(pool); const identity = { accountKey, isAdmin: false };
     const results = await Promise.all(Array.from({ length: 20 }, () => reserveQuestion(identity, pool)));
-    expect(results.filter((result) => result.allowed)).toHaveLength(10);
-    expect((await getUsageStatus(identity, pool)).userUsed).toBe(10);
+    expect(results.filter((result) => result.allowed)).toHaveLength(20);
+    const status = await getUsageStatus(identity, pool);
+    expect(status.userUsed).toBe(20);
+    expect(status.freePointsRemaining).toBe(100);
   });
 
   it('rejects the 501st free reservation at the global limit across users', async () => {

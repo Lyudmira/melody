@@ -6,14 +6,14 @@ import { createTestPostgres } from '@/lib/test-postgres';
 import { GenerationPipeline, CancelledError } from './pipeline';
 import { ProviderError } from './provider';
 import { GenerationRepository, LeaseLostError, type GenerationDatabase } from './repository';
-import type { GenerationProvider, Lease, ProviderRequest } from './types';
+import type { GenerationProvider, Lease, ProviderChunk, ProviderRequest } from './types';
 
 const pools: Array<{ end(): Promise<void> }> = [];
 afterEach(async () => { while (pools.length) await pools.pop()!.end(); });
 
 class FakeProvider implements GenerationProvider {
   calls: ProviderRequest['stage'][] = [];
-  constructor(private readonly handlers: Partial<Record<ProviderRequest['stage'], () => AsyncIterable<string>>>) {}
+  constructor(private readonly handlers: Partial<Record<ProviderRequest['stage'], () => AsyncIterable<ProviderChunk>>>) {}
   stream(request: ProviderRequest) {
     this.calls.push(request.stage);
     const handler = this.handlers[request.stage];
@@ -21,7 +21,7 @@ class FakeProvider implements GenerationProvider {
     return handler();
   }
 }
-const chunks = (...values: string[]) => async function* () { for (const value of values) yield value; };
+const chunks = (...values: string[]) => async function* () { for (const value of values) yield { text: value }; yield { usage: { inputTokens: 100, outputTokens: 50 } }; };
 const failure = (error: Error) => async function* () { throw error; };
 
 async function setup(mode: 'source_html' | 'direct_html' = 'source_html', stage = 'queued', source = '', html = '') {
@@ -54,6 +54,8 @@ describe('GenerationPipeline', () => {
     const pipeline = await runPipeline(state, provider);
     const rows = await state.pool.query('SELECT status,stage FROM generation_runs WHERE id=$1', [state.runId]);
     expect(rows.rows[0]).toEqual({ status: 'completed', stage: 'completed' });
+    const billed=(await state.pool.query('SELECT points_used FROM quota_daily WHERE user_id=$1',[state.userId])).rows[0];
+    expect(billed.points_used).toBeGreaterThan(0);
     expect((await state.pool.query('SELECT status,content,source_content FROM messages WHERE id=$1', [state.assistantId])).rows[0]).toEqual({ status: 'completed', content: validHtml, source_content: 'source words' });
     expect((await state.pool.query('SELECT status FROM generation_jobs WHERE id=$1', [state.lease.jobId])).rows[0].status).toBe('completed');
     const events = await state.repository.getEvents(state.userId, state.runId, 0);
@@ -115,7 +117,7 @@ describe('GenerationPipeline', () => {
   it('cancels during streaming and persists cancelled state', async () => {
     const state = await setup();
     const provider = new FakeProvider({
-      source: async function* () { yield 'first'; await state.repository.cancel(state.userId, state.runId); yield 'second'; },
+      source: async function* () { yield { text: 'first' }; await state.repository.cancel(state.userId, state.runId); yield { text: 'second' }; },
       preamble: chunks('{Intro}{Title}'),
     });
     const pipeline = new GenerationPipeline(state.pool as GenerationDatabase, state.repository, provider, { checkpointBytes: 1 });
