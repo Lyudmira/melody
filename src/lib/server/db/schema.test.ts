@@ -11,7 +11,8 @@ const expectedTables = [
   'attachments', 'audit_events', 'auth_accounts', 'auth_sessions', 'chat_sessions',
   'concept_forms', 'concept_states', 'folders', 'generation_events', 'generation_jobs',
   'generation_runs', 'generation_stage_attempts', 'learning_exposure_events', 'legacy_imports',
-  'memberships', 'message_attachments', 'messages', 'object_deletion_jobs', 'promo_codes',
+  'memberships', 'message_attachments', 'messages', 'object_deletion_jobs', 'points_balances',
+  'points_ledger', 'promo_codes',
   'promo_redemptions', 'question_run_stages', 'question_runs', 'quota_daily', 'quota_global_daily', 'usage_reservations', 'user_settings', 'users',
   'verification_tokens', 'word_states',
 ];
@@ -53,6 +54,18 @@ describe('PostgreSQL domain schema', () => {
     expect(Object.keys(getTableColumns(schema.conceptForms))).toEqual([
       'userId', 'conceptId', 'form', 'firstShownAt', 'lastShownAt', 'exposureCount',
     ]);
+    expect(Object.keys(getTableColumns(schema.memberships))).toEqual(expect.arrayContaining([
+      'stripeCustomerId', 'stripeSubscriptionId', 'stripeSubscriptionStatus', 'currentPeriodEnd',
+    ]));
+    expect(Object.keys(getTableColumns(schema.promoCodes))).toEqual(expect.arrayContaining([
+      'kind', 'metadata',
+    ]));
+    expect(Object.keys(getTableColumns(schema.pointsBalances))).toEqual([
+      'userId', 'purchasedPoints', 'giftedPoints', 'giftedPointsExpireAt', 'updatedAt',
+    ]);
+    expect(Object.keys(getTableColumns(schema.pointsLedger))).toEqual(expect.arrayContaining([
+      'userId', 'points', 'pointsType', 'action', 'description', 'membershipId', 'stripeEventId', 'createdAt',
+    ]));
   });
 
   it('adds the administrator role through an incremental migration', () => {

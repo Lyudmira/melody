@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "points_ledger_stripe_event_id_unique" ON "points_ledger" USING btree ("stripe_event_id") WHERE "points_ledger"."stripe_event_id" is not null;

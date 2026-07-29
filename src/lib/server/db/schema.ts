@@ -350,10 +350,27 @@ export const memberships = pgTable('memberships', {
   status: text('status').default('active').notNull(),
   startsAt: timestamp('starts_at', { withTimezone: true }).defaultNow().notNull(),
   endsAt: timestamp('ends_at', { withTimezone: true }),
+  // Stripe subscription linkage. Nullable because 'admin'/'promo'/'manual'/'legacy' sourced
+  // memberships never touch Stripe. stripeSubscriptionStatus mirrors Stripe's own status enum
+  // (active/past_due/canceled/...) verbatim from webhooks; it is intentionally kept separate from
+  // `status` above, which is Melody's own pending/active/expired/cancelled lifecycle and may lag
+  // behind Stripe by design (e.g. grace periods) or be driven by non-billing sources.
+  stripeCustomerId: text('stripe_customer_id'),
+  stripeSubscriptionId: text('stripe_subscription_id'),
+  stripeSubscriptionStatus: text('stripe_subscription_status'),
+  currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
   metadata: jsonb('metadata').$type<Record<string, unknown>>().default({}).notNull(),
   ...timestamps,
 }, (table) => [
   uniqueIndex('memberships_source_reference_unique').on(table.source, table.sourceReference).where(sql`${table.sourceReference} is not null`),
+  // stripeSubscriptionId is globally unique on Stripe's side and each row here represents one
+  // subscription lifecycle, so a partial unique index (nulls excluded) is safe and helps webhook
+  // handlers upsert-by-subscription-id. stripeCustomerId is deliberately NOT unique: a single
+  // Stripe customer can accumulate multiple membership rows over time (cancel + resubscribe,
+  // plan switches that create a new subscription, etc.), so uniqueness would break re-subscription
+  // flows; a plain index is enough to look up "all memberships for this customer".
+  uniqueIndex('memberships_stripe_subscription_id_unique').on(table.stripeSubscriptionId).where(sql`${table.stripeSubscriptionId} is not null`),
+  index('memberships_stripe_customer_id_idx').on(table.stripeCustomerId),
   check('memberships_source_check', sql`${table.source} in ('admin', 'promo', 'manual', 'legacy', 'billing')`),
   check('memberships_status_check', sql`${table.status} in ('pending', 'active', 'expired', 'cancelled')`),
   check('memberships_date_order', sql`${table.endsAt} is null or ${table.endsAt} > ${table.startsAt}`),
@@ -369,12 +386,20 @@ export const promoCodes = pgTable('promo_codes', {
   expiresAt: timestamp('expires_at', { withTimezone: true }),
   disabledAt: timestamp('disabled_at', { withTimezone: true }),
   createdByUserId: uuid('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  // Prepared for the upcoming "promo code redeems a subscription" work: `kind` lets a future
+  // migration branch redemption behaviour (plain duration extension vs. granting a specific
+  // Stripe plan / a bundle of points) without touching this migration again, and `metadata` is
+  // where such redemption-time parameters (e.g. target plan id, bonus points) can live. Not
+  // consumed anywhere yet - route logic for this is explicitly out of scope for this step.
+  kind: text('kind').default('membership_extension').notNull(),
+  metadata: jsonb('metadata').$type<Record<string, unknown>>().default({}).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   check('promo_codes_hash_format', sql`${table.codeHash} ~ '^[0-9a-f]{64}$'`),
   check('promo_codes_duration_positive', sql`${table.durationDays} > 0`),
   check('promo_codes_max_redemptions_positive', sql`${table.maxRedemptions} > 0`),
   check('promo_codes_redemption_count_valid', sql`${table.redemptionCount} >= 0 and ${table.redemptionCount} <= ${table.maxRedemptions}`),
+  check('promo_codes_kind_check', sql`${table.kind} in ('membership_extension', 'subscription_grant', 'points_grant')`),
 ]);
 
 export const promoRedemptions = pgTable('promo_redemptions', {
@@ -387,6 +412,56 @@ export const promoRedemptions = pgTable('promo_redemptions', {
   unique('promo_redemptions_code_user_unique').on(table.promoCodeId, table.userId),
   unique('promo_redemptions_membership_unique').on(table.membershipId),
   index('promo_redemptions_user_idx').on(table.userId),
+]);
+
+// Points ledger: mirrors the split already used by quotaDaily (materialized per-day counters)
+// vs. usageReservations (append-only movement log) for the daily quota system. Here
+// pointsBalances is the "current state" table a spend-check reads on the hot path (single row
+// per user, no need to SUM a growing history table for every request), while pointsLedger is the
+// append-only audit trail every balance mutation must also write to. Balances are the source of
+// truth for "how many points does this user have right now"; the ledger exists for
+// auditability/debugging and to reconstruct balances if needed, not as the primary read path.
+export const pointsBalances = pgTable('points_balances', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  // Purchased points never expire (one-off purchases). Gifted points are granted per billing
+  // period by an active subscription and are zeroed out on expiry/downgrade - see
+  // giftedPointsExpireAt below, which lets a lazy check (similar to get-saas's isExpired
+  // comparison against subscriptionCurrentPeriodEnd) detect staleness without a cron job.
+  purchasedPoints: integer('purchased_points').default(0).notNull(),
+  giftedPoints: integer('gifted_points').default(0).notNull(),
+  giftedPointsExpireAt: timestamp('gifted_points_expire_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  check('points_balances_purchased_nonnegative', sql`${table.purchasedPoints} >= 0`),
+  check('points_balances_gifted_nonnegative', sql`${table.giftedPoints} >= 0`),
+]);
+
+export const pointsLedger = pgTable('points_ledger', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // Signed delta applied to the corresponding pointsBalances column (positive for grants,
+  // negative for spends/expirations), so a row's own sign tells you the direction without
+  // needing to also branch on `action`.
+  points: integer('points').notNull(),
+  pointsType: text('points_type').notNull(),
+  action: text('action').notNull(),
+  description: text('description'),
+  // Optional linkage back to the membership (e.g. subscription renewal) or Stripe event that
+  // caused this ledger entry. membershipId is a real FK since memberships is in this database;
+  // stripeEventId is plain text (no FK - Stripe events aren't a local table) and doubles as an
+  // idempotency key candidate for webhook handlers in the next step.
+  membershipId: uuid('membership_id').references(() => memberships.id, { onDelete: 'set null' }),
+  stripeEventId: text('stripe_event_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  check('points_ledger_points_type_check', sql`${table.pointsType} in ('purchased', 'gifted')`),
+  check('points_ledger_action_check', sql`${table.action} in ('grant', 'use', 'expire', 'refund', 'adjustment')`),
+  index('points_ledger_user_created_idx').on(table.userId, table.createdAt),
+  index('points_ledger_membership_idx').on(table.membershipId),
+  // Webhook delivery can retry or arrive out of order; a partial unique index on stripeEventId
+  // (nulls excluded, since manual/promo grants have no Stripe event) lets grant/refund handlers
+  // upsert-by-event-id and safely no-op on redelivery instead of double-crediting points.
+  uniqueIndex('points_ledger_stripe_event_id_unique').on(table.stripeEventId).where(sql`${table.stripeEventId} is not null`),
 ]);
 
 export const questionRuns = pgTable('question_runs', {

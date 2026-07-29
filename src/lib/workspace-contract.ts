@@ -72,6 +72,11 @@ export const messageAppendSchema = z.object({
 }).strict();
 export const forkSessionSchema = z.object({ throughMessageId: z.string().uuid(), title: z.string().trim().min(1).max(500).optional() }).strict();
 
+export const billingCheckoutSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('subscription') }).strict(),
+  z.object({ kind: z.literal('points'), packageId: z.enum(['starter', 'popular', 'premium']) }).strict(),
+]);
+
 export interface SettingsDto { settings: SettingsValue; version: number; updatedAt: string }
 export interface FolderDto { id: string; name: string; sort: number; createdAt: string; updatedAt: string }
 export interface SessionDto {

@@ -43,6 +43,20 @@
       "when": 1784577994919,
       "tag": "0005_durable_generation",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1784588281152,
+      "tag": "0006_cool_pretty_boy",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1785290640656,
+      "tag": "0007_calm_nightmare",
+      "breakpoints": true
     }
   ]
 }
