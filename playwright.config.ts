@@ -7,14 +7,14 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   testDir: './tests/e2e',
   use: {
-    baseURL: 'http://127.0.0.1:3011',
+    baseURL: 'http://localhost:3011',
     trace: 'on-first-retry',
   },
   webServer: {
-    command: 'npm run dev -- -p 3011',
+    command: 'npm run dev:e2e',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    url: 'http://127.0.0.1:3011/login',
+    url: 'http://localhost:3011/login',
   },
   projects: [
     {

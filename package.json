@@ -28,7 +28,8 @@
     "worker:generation": "tsx src/worker/generation.ts",
     "deployment:preflight": "tsx scripts/deployment-preflight.ts",
     "deployment:check-legacy": "node scripts/check-legacy-runtime.mjs",
-    "deployment:install-systemd": "bash scripts/install-systemd-user.sh"
+    "deployment:install-systemd": "bash scripts/install-systemd-user.sh",
+    "dev:e2e": "next dev --webpack -p 3011"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "1.11.2",
