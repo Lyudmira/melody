@@ -3,18 +3,22 @@ Description=Melody web service
 After=network-online.target
 Wants=network-online.target
 PartOf=melody.target
+StartLimitIntervalSec=60s
+StartLimitBurst=5
 
 [Service]
 Type=simple
 WorkingDirectory=/opt/melody
 EnvironmentFile=/opt/melody/.env.local
 Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
 ExecStartPre=/usr/bin/npm run deployment:preflight
 ExecStart=/usr/bin/npm run start
 Restart=on-failure
 RestartSec=5s
-TimeoutStopSec=30s
+TimeoutStopSec=90s
 KillSignal=SIGTERM
+SuccessExitStatus=143
 SyslogIdentifier=melody-web
 
 [Install]
