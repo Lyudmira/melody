@@ -1,0 +1,12 @@
+[Unit]
+Description=Run Melody object cleanup periodically
+PartOf=melody.target
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+Persistent=true
+Unit=melody-object-cleanup.service
+
+[Install]
+WantedBy=timers.target melody.target

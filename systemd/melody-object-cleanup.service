@@ -1,0 +1,12 @@
+[Unit]
+Description=Melody object deletion cleanup
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/melody
+EnvironmentFile=/opt/melody/.env.local
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--conditions=react-server
+ExecStart=/usr/bin/npm run objects:cleanup -- 100
+SyslogIdentifier=melody-object-cleanup

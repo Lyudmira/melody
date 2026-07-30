@@ -25,7 +25,10 @@
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
     "objects:cleanup": "tsx scripts/objects-cleanup.ts",
-    "worker:generation": "tsx src/worker/generation.ts"
+    "worker:generation": "tsx src/worker/generation.ts",
+    "deployment:preflight": "tsx scripts/deployment-preflight.ts",
+    "deployment:check-legacy": "node scripts/check-legacy-runtime.mjs",
+    "deployment:install-systemd": "bash scripts/install-systemd-user.sh"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "1.11.2",

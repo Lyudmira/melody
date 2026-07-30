@@ -15,9 +15,9 @@ jobs:
     env:
       LLM_GATEWAY_API_KEY: test-key
       LLM_GATEWAY_BASE_URL: http://127.0.0.1:3000/v1
-      MELODY_ADMIN_PASSWORD: test-password
-      MELODY_ADMIN_USERNAME: admin
-      NEXT_AUTH_SECRET: test-only-secret-with-sufficient-length
+      AUTH_SECRET: test-only-secret-with-sufficient-length
+      AUTH_GITHUB_ID: test-github-id
+      AUTH_GITHUB_SECRET: test-github-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,9 +37,9 @@ jobs:
     env:
       LLM_GATEWAY_API_KEY: test-key
       LLM_GATEWAY_BASE_URL: http://127.0.0.1:3000/v1
-      MELODY_ADMIN_PASSWORD: test-password
-      MELODY_ADMIN_USERNAME: admin
-      NEXT_AUTH_SECRET: test-only-secret-with-sufficient-length
+      AUTH_SECRET: test-only-secret-with-sufficient-length
+      AUTH_GITHUB_ID: test-github-id
+      AUTH_GITHUB_SECRET: test-github-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -1,0 +1,7 @@
+[Unit]
+Description=Melody production services
+Wants=melody-web.service melody-generation-worker.service melody-object-cleanup.timer
+After=network-online.target
+
+[Install]
+WantedBy=default.target

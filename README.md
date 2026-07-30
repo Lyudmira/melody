@@ -18,7 +18,7 @@ Melody is a knowledge and language learning product built around a continuous re
 
 ## Environment
 
-Copy `.env.example` to `.env.local`. Configure `DATABASE_URL`, a new Melody v1 `AUTH_SECRET`, and at least one optional Google, GitHub, or Authentik provider. Melody v1 starts with fresh database identities and does not read the v0.1.0 login cookie. Configure the server-side model gateway:
+Copy `.env.example` to `.env.local`. Configure `DATABASE_URL`, a new Melody v1 `AUTH_SECRET`, and at least one Google, GitHub, or Authentik provider. Melody v1 starts with fresh database identities and does not read the v0.1.0 login cookie. Configure the server-side model gateway:
 
 ```dotenv
 LLM_GATEWAY_BASE_URL=http://127.0.0.1:3000/v1
@@ -103,3 +103,27 @@ npm run worker:generation
 ```
 
 The worker does not run migrations. Lease, polling, and checkpoint thresholds can be configured with `GENERATION_LEASE_MS`, `GENERATION_POLL_MS`, `GENERATION_CHECKPOINT_MS`, and `GENERATION_CHECKPOINT_BYTES`.
+
+## Production deployment
+
+Melody v1 intentionally starts with fresh PostgreSQL identities. Legacy server SQLite files and browser databases are not imported; see `docs/adr/0001-melody-v1-fresh-postgresql-identities.md` for the archive and recovery boundary.
+
+Before building or restarting production, run:
+
+```bash
+npm run db:migrate
+npm run deployment:preflight
+npm run deployment:check-legacy
+npm test
+npm run type-check
+npm run lint
+npm run build
+```
+
+Production uses the reviewed user units in `systemd/`. Install them with `npm run deployment:install-systemd`, enable lingering for the deployment user, and manage the complete service set with `systemctl --user start|stop melody.target`. The target includes the web process, durable generation worker, and the periodic object-deletion timer. Logs are retained by the user journal and can be read with `journalctl --user -u melody-web.service` or `journalctl --user -u melody-generation-worker.service`.
+
+`/api/health/live` confirms that the web process can answer requests. `/api/health/ready` checks required configuration, the full database migration count, and access to the configured object-storage bucket. Stripe remains optional and is intentionally excluded from readiness.
+
+The former `npm run prod`/`scripts/nohup-start.sh` path is retained only as a compatibility fallback. It does not supervise the generation worker or cleanup timer and must not be used for the normal production deployment.
+
+After the first OAuth login, grant the initial administrator role from the trusted server shell with `npm run admin:grant -- user@example.com`.

@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { requirePostgresDatabaseUrl } from './database-url';
 import * as schema from './schema';
 
-const databaseUrl = requirePostgresDatabaseUrl();
+const databaseUrl = requirePostgresDatabaseUrl(process.env.DATABASE_URL);
 
 const globalForDatabase = globalThis as typeof globalThis & {
   melodyPostgresPool?: Pool;

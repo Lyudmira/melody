@@ -1,0 +1,22 @@
+[Unit]
+Description=Melody durable generation worker
+After=network-online.target
+Wants=network-online.target
+PartOf=melody.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/melody
+EnvironmentFile=/opt/melody/.env.local
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--conditions=react-server
+ExecStartPre=/usr/bin/npm run deployment:preflight
+ExecStart=/usr/bin/npm run worker:generation
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=45s
+KillSignal=SIGTERM
+SyslogIdentifier=melody-generation-worker
+
+[Install]
+WantedBy=melody.target

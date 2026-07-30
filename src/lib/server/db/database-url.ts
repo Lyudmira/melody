@@ -1,4 +1,4 @@
-export function requirePostgresDatabaseUrl(value = process.env.DATABASE_URL) {
+export function requirePostgresDatabaseUrl(value?: string) {
   if (!value) {
     throw new Error('DATABASE_URL is required');
   }

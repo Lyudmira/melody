@@ -11,10 +11,9 @@ test('shows only configured SSO options on the public login page', async ({ page
   await expect(page.locator('img.loginMark')).toHaveJSProperty('naturalWidth', 1064);
 });
 
-test('keeps the built-in administrator on a separate login route', async ({ page }) => {
+test('redirects the retired administrator route to OAuth sign in', async ({ page }) => {
   await page.goto('/login/admin');
 
-  await expect(page.getByText('Administrator sign in')).toBeVisible();
-  await expect(page.getByPlaceholder('Administrator username')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sign in as administrator' })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByPlaceholder('Administrator username')).toHaveCount(0);
 });
