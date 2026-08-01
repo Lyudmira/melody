@@ -1,7 +1,10 @@
-const POLYFILL_MIRROR = 'https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js';
-const polyfillPattern = /https:\/\/(?:cdn\.)?polyfill\.io\/v3\/polyfill(?:\.min)?\.js(\?[^"'\s<>]*)?/gi;
+const polyfillScriptPattern = /<script\b[^>]*\bsrc=["']https:\/\/(?:cdn\.)?polyfill\.io\/[^"']*["'][^>]*>\s*<\/script\s*>/gi;
+const polyfillUrlPattern = /https:\/\/(?:cdn\.)?polyfill\.io\/[^"'\s<>]*/gi;
 
-export const rewriteExternalResources = (content: string) => content.replace(polyfillPattern, (_match, query: string | undefined) => `${POLYFILL_MIRROR}${query || ''}`);
+export const rewriteExternalResources = (content: string) => content
+  .replace(polyfillScriptPattern, '')
+  .replace(polyfillUrlPattern, '');
+
 export const isBlockedPreviewUrl = (value: string) => {
   try {
     const url = new URL(value, 'about:blank');

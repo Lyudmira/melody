@@ -129,7 +129,9 @@ export const authorizeQuestionStage = async (accountKey: string, requestToken: s
   if (!run.rows[0] || new Date(run.rows[0].expires_at).getTime() <= Date.now()) return false;
   const stages = await client.query<{ stage: QuestionStage }>(`SELECT stage FROM question_run_stages WHERE run_id = $1`, [run.rows[0].id]);
   if (stages.rows.some((row) => row.stage === stage)) return false;
-  if (stage === 'direct' ? stages.rows.some((row) => row.stage !== 'direct') : stages.rows.some((row) => row.stage === 'direct')) return false;
+  const directConflicts = stage === 'direct' && stages.rows.some((row) => row.stage === 'source' || row.stage === 'html');
+  const pipelineConflicts = (stage === 'source' || stage === 'html') && stages.rows.some((row) => row.stage === 'direct');
+  if (directConflicts || pipelineConflicts) return false;
   const inserted = await client.query(`INSERT INTO question_run_stages (run_id, stage) VALUES ($1, $2) ON CONFLICT (run_id, stage) DO NOTHING`, [run.rows[0].id, stage]);
   return inserted.rowCount === 1;
 });

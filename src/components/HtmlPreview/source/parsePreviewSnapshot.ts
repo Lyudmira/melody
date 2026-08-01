@@ -1,4 +1,5 @@
 import type { PreviewSnapshot } from '../types';
+import { normalizeGeneratedHtml } from './normalizeGeneratedHtml';
 import { sanitizeStreamingDocument } from './sanitizeStreamingDocument';
 
 export const hasDangerousTail = (content: string) => {
@@ -12,7 +13,7 @@ export const hasDangerousTail = (content: string) => {
 };
 
 export const parsePreviewSnapshot = (content: string): PreviewSnapshot => {
-  const doc = new DOMParser().parseFromString(content, 'text/html');
+  const doc = new DOMParser().parseFromString(normalizeGeneratedHtml(content), 'text/html');
   const styleContent = Array.from(doc.querySelectorAll('style')).map((node) => node.textContent || '').join('\n');
   const body = doc.body.cloneNode(true) as HTMLBodyElement;
   body.querySelectorAll('style').forEach((node) => node.remove());

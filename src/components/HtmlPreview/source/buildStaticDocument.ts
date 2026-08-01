@@ -1,21 +1,26 @@
 import { FRAME_ERROR, FRAME_HEIGHT, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE } from '../protocol/messages';
 import { AUTO_HEIGHT_SOURCE, STORAGE_SHIM_SOURCE } from '../generated/frameRuntime.generated';
 import { inlineScript } from './escapeInlineScript';
+import { normalizeGeneratedHtml } from './normalizeGeneratedHtml';
 import { rewriteExternalResources } from './rewriteExternalResources';
 import { buildWordLookupSource } from './wordLookupScript';
 
 const baseTagPattern = /<base\b[^>]*>/i;
-const mathJaxScriptPattern = /<script\b[^>]*\bsrc=["'][^"']*mathjax[^"']*["'][^>]*>/i;
+const mathJaxLoaderPattern = /<script\b[^>]*\bsrc=["'][^"']*mathjax[^"']*["'][^>]*>\s*<\/script\s*>/gi;
+const mathJaxConfigPattern = /<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?\b(?:window\.)?MathJax\b[\s\S]*?<\/script\s*>/gi;
 const texPattern = /(?:\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/;
 const mathJaxConfig = `window.MathJax=Object.assign({},window.MathJax||{},{tex:Object.assign({},window.MathJax&&window.MathJax.tex||{},{inlineMath:[['$','$'],['\\\(','\\\)']],displayMath:[['$$','$$'],['\\\[','\\\]']],processEscapes:true})});`;
-const mathJaxLoader = '<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>';
+const mathJaxLoader = '<script id="MathJax-script" defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"></script>';
 
 const mathJaxBootstrap = (content: string) => texPattern.test(content)
-  ? `${inlineScript(mathJaxConfig)}${mathJaxScriptPattern.test(content) ? '' : mathJaxLoader}`
+  ? `${inlineScript(mathJaxConfig)}${mathJaxLoader}`
   : '';
 
 export const buildStaticDocument = ({ background, content, darkMode = false, frameId, nonce }: { background?: string; content: string; darkMode?: boolean; frameId: string; nonce: string }) => {
-  const withoutBase = rewriteExternalResources(content).replace(baseTagPattern, '');
+  const normalized = normalizeGeneratedHtml(rewriteExternalResources(content))
+    .replace(mathJaxLoaderPattern, '')
+    .replace(mathJaxConfigPattern, '');
+  const withoutBase = normalized.replace(baseTagPattern, '');
   const config = `window.__MELODY_PREVIEW_CONFIG__=${JSON.stringify({ errorType: FRAME_ERROR, frameId, heightType: FRAME_HEIGHT, nonce })};`;
   const dark = darkMode ? 'html{filter:invert(.9) hue-rotate(180deg);background:#fff}img,picture,video,canvas{filter:invert(1) hue-rotate(180deg)}' : '';
   const wordLookup = buildWordLookupSource(FRAME_WORD_HOVER, FRAME_WORD_LEAVE, FRAME_WORD_CLICK);

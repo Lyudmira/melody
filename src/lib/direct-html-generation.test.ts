@@ -11,4 +11,5 @@ describe('direct HTML generation', () => {
     expect(buildDirectHtmlCompletionBody(messages, 'gemini-3-flash-preview', 'Custom direct prompt').messages[0]).toEqual({ role: 'system', content: 'Custom direct prompt' });
   });
   it('asks for a deep answer rather than reformatting input', () => { expect(DIRECT_HTML_SYSTEM_PROMPT).toContain('answer the user'); expect(DIRECT_HTML_SYSTEM_PROMPT).toContain('do not merely reformat'); });
+  it('requests current configured MathJax without polyfill.io', () => { expect(DIRECT_HTML_SYSTEM_PROMPT).toContain('mathjax@4/tex-chtml.js'); expect(DIRECT_HTML_SYSTEM_PROMPT).toContain("inlineMath: [['$', '$']"); expect(DIRECT_HTML_SYSTEM_PROMPT).toContain('processEscapes: true'); expect(DIRECT_HTML_SYSTEM_PROMPT).not.toContain('polyfill.io'); });
 });

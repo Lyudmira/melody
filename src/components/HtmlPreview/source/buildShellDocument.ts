@@ -4,7 +4,7 @@ import { FRAME_RUNTIME_SOURCE } from '../generated/frameRuntime.generated';
 import { escapeInlineScript, inlineScript } from './escapeInlineScript';
 
 const mathJaxConfig = `window.MathJax={tex:{inlineMath:[['$','$'],['\\\(','\\\)']],displayMath:[['$$','$$'],['\\\[','\\\]']],processEscapes:true},startup:{ready:function(){MathJax.startup.defaultReady();MathJax.startup.promise.then(function(){if(window.__MELODY_MATHJAX_READY__)window.__MELODY_MATHJAX_READY__();});}}};`;
-const mathJaxLoader = '<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>';
+const mathJaxLoader = '<script id="MathJax-script" defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"></script>';
 
 export { DEFAULT_SANDBOX };
 

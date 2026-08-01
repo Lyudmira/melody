@@ -4,8 +4,8 @@ You will receive the conversation as messages. Use the prior turns as context, p
 
 For all mathematical formulas: use MathJax for rendering and include the following at the end of the document:
 
-<script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
-<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+<script>window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']], processEscapes: true } };</script>
+<script id="MathJax-script" defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"></script>
 
 Ensure the document adapts well to narrow mobile screens. Include all necessary CSS and JavaScript inside the same complete document. Default to a warm off-white and orange palette and use the Lora font.
 

@@ -42,12 +42,25 @@ describe('PostgreSQL usage, question runs, and promo redemption', () => {
 
   it('enforces stage single-use, expiry, cross-user isolation, and direct/pipeline exclusivity', async () => {
     const pool = await setup(); const owner = await user(pool); const other = await user(pool);
-    const reservation = await reserveQuestion({ accountKey: owner, isAdmin: false }, pool); if (!reservation.allowed) throw new Error('expected reservation');
-    expect(await authorizeQuestionStage(other, reservation.requestToken, 'source', pool)).toBe(false);
-    expect(await authorizeQuestionStage(owner, reservation.requestToken, 'source', pool)).toBe(true);
-    expect(await authorizeQuestionStage(owner, reservation.requestToken, 'source', pool)).toBe(false);
-    expect(await authorizeQuestionStage(owner, reservation.requestToken, 'preamble', pool)).toBe(true);
-    expect(await authorizeQuestionStage(owner, reservation.requestToken, 'direct', pool)).toBe(false);
+    const pipeline = await reserveQuestion({ accountKey: owner, isAdmin: false }, pool); if (!pipeline.allowed) throw new Error('expected reservation');
+    expect(await authorizeQuestionStage(other, pipeline.requestToken, 'source', pool)).toBe(false);
+    expect(await authorizeQuestionStage(owner, pipeline.requestToken, 'preamble', pool)).toBe(true);
+    expect(await authorizeQuestionStage(owner, pipeline.requestToken, 'source', pool)).toBe(true);
+    expect(await authorizeQuestionStage(owner, pipeline.requestToken, 'source', pool)).toBe(false);
+    expect(await authorizeQuestionStage(owner, pipeline.requestToken, 'html', pool)).toBe(true);
+    expect(await authorizeQuestionStage(owner, pipeline.requestToken, 'direct', pool)).toBe(false);
+
+    const directAfterPreamble = await reserveQuestion({ accountKey: owner, isAdmin: false }, pool); if (!directAfterPreamble.allowed) throw new Error('expected reservation');
+    expect(await authorizeQuestionStage(owner, directAfterPreamble.requestToken, 'preamble', pool)).toBe(true);
+    expect(await authorizeQuestionStage(owner, directAfterPreamble.requestToken, 'direct', pool)).toBe(true);
+    expect(await authorizeQuestionStage(owner, directAfterPreamble.requestToken, 'source', pool)).toBe(false);
+    expect(await authorizeQuestionStage(owner, directAfterPreamble.requestToken, 'html', pool)).toBe(false);
+
+    const preambleAfterDirect = await reserveQuestion({ accountKey: owner, isAdmin: false }, pool); if (!preambleAfterDirect.allowed) throw new Error('expected reservation');
+    expect(await authorizeQuestionStage(owner, preambleAfterDirect.requestToken, 'direct', pool)).toBe(true);
+    expect(await authorizeQuestionStage(owner, preambleAfterDirect.requestToken, 'preamble', pool)).toBe(true);
+    expect(await authorizeQuestionStage(owner, preambleAfterDirect.requestToken, 'direct', pool)).toBe(false);
+
     const expired = await reserveQuestion({ accountKey: other, isAdmin: false }, pool); if (!expired.allowed) throw new Error('expected reservation');
     await pool.query(`UPDATE question_runs SET expires_at = $1 WHERE user_id = $2`, [new Date(Date.now() - 3_600_000), other]);
     expect(await authorizeQuestionStage(other, expired.requestToken, 'direct', pool)).toBe(false);

@@ -23,7 +23,10 @@ describe('HTML completion request', () => {
   it('contains the required visual and MathJax instructions', () => {
     expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('off-white and orange');
     expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('Lora');
-    expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('mathjax@3.2.2');
+    expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('mathjax@4/tex-chtml.js');
+    expect(HTML_GENERATION_SYSTEM_PROMPT).toContain("inlineMath: [['$', '$']");
+    expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('processEscapes: true');
+    expect(HTML_GENERATION_SYSTEM_PROMPT).not.toContain('polyfill.io');
     expect(HTML_GENERATION_SYSTEM_PROMPT).toContain('```html');
   });
 });

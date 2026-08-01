@@ -2,9 +2,9 @@ export const HTML_GENERATION_SYSTEM_PROMPT = `Your core task is to take the inpu
 
 For all mathematical formulas: You will use MathJax for rendering. Do not forget to add the following at the end of the document:
 
-<script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
 
-<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+<script>window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']], processEscapes: true } };</script>
+<script id="MathJax-script" defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"></script>
 
 ---
 
