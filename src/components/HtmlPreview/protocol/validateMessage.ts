@@ -1,4 +1,4 @@
-import { FRAME_ERROR, FRAME_HEIGHT, FRAME_READY, FRAME_VISIBLE, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE, type FrameMessage, type WordRect } from './messages';
+import { FRAME_ERROR, FRAME_HEIGHT, FRAME_READY, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE, type FrameMessage, type WordRect } from './messages';
 import type { PreviewIdentity } from '../types';
 
 const parseRect = (value: unknown): WordRect | null => {
@@ -14,7 +14,6 @@ export const parseFrameMessage = (value: unknown, identity: PreviewIdentity): Fr
   const data = value as Record<string, unknown>;
   if (data.frameId !== identity.frameId || data.nonce !== identity.nonce) return null;
   if (data.type === FRAME_READY) return { type: FRAME_READY, frameId: identity.frameId, nonce: identity.nonce };
-  if (data.type === FRAME_VISIBLE) return { type: FRAME_VISIBLE, frameId: identity.frameId, nonce: identity.nonce };
   if (data.type === FRAME_HEIGHT && typeof data.height === 'number' && Number.isFinite(data.height) && data.height > 0) {
     return { type: FRAME_HEIGHT, frameId: identity.frameId, nonce: identity.nonce, height: data.height };
   }
