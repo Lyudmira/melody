@@ -1,32 +1,10 @@
 (function () {
   var config = window.__MELODY_PREVIEW_CONFIG__;
   var latestSequence = -1;
+  var pendingMessage = null;
+  var updateRunning = false;
   var dirtyControls = new WeakSet();
   var seenIds = new Map();
-  var typesetTimer = null;
-  var typesetRunning = false;
-  var typesetPending = false;
-
-  function runTypeset() {
-    typesetTimer = null;
-    if (!window.MathJax || typeof window.MathJax.typesetPromise !== 'function') { typesetPending = true; return; }
-    if (typesetRunning) { typesetPending = true; return; }
-    typesetRunning = true;
-    typesetPending = false;
-    try { if (typeof window.MathJax.typesetClear === 'function') window.MathJax.typesetClear([document.body]); } catch (_) {}
-    Promise.resolve(window.MathJax.typesetPromise([document.body])).catch(function () {}).finally(function () {
-      typesetRunning = false;
-      if (typesetPending) scheduleTypeset();
-    });
-  }
-
-  function scheduleTypeset() {
-    typesetPending = true;
-    if (typesetTimer !== null) clearTimeout(typesetTimer);
-    typesetTimer = setTimeout(runTypeset, 120);
-  }
-
-  window.__MELODY_MATHJAX_READY__ = function () { if (typesetPending) scheduleTypeset(); };
 
   document.addEventListener('input', function (event) { if (event.target instanceof Element) dirtyControls.add(event.target); }, true);
   document.addEventListener('change', function (event) { if (event.target instanceof Element) dirtyControls.add(event.target); }, true);
@@ -52,15 +30,17 @@
     return oldNode.hasAttribute('data-melody-preview-permanent') || oldNode.matches('canvas,video,audio,iframe');
   }
 
-  function update(message) {
-    if (!Number.isInteger(message.sequence) || message.sequence <= latestSequence || !message.payload) return;
-    latestSequence = message.sequence;
-    var style = document.getElementById('melody-user-style');
-    if (style) style.textContent = message.payload.styleContent || '';
+  function targetFor(message) {
     var template = document.createElement('template');
     template.innerHTML = message.payload.bodyHtml || '';
     var target = document.createElement('body');
     target.appendChild(template.content);
+    return target;
+  }
+
+  function morphTarget(target, message) {
+    var style = document.getElementById('melody-user-style');
+    if (style) style.textContent = message.payload.styleContent || '';
     countIds(target);
     Idiomorph.morph(document.body, target, {
       morphStyle: 'innerHTML',
@@ -68,8 +48,33 @@
       restoreFocus: true,
       callbacks: { beforeNodeMorphed: function (oldNode, newNode) { copyRuntimeState(oldNode, newNode); if (permanent(oldNode, newNode)) return false; } }
     });
-    scheduleTypeset();
   }
+
+  function processPending() {
+    if (updateRunning || !pendingMessage) return;
+    if (!window.MathJax || typeof window.MathJax.typesetPromise !== 'function') return;
+    var message = pendingMessage;
+    pendingMessage = null;
+    updateRunning = true;
+    var target = targetFor(message);
+    Promise.resolve(window.MathJax.typesetPromise([target])).then(function () {
+      if (!pendingMessage || pendingMessage.sequence <= message.sequence) morphTarget(target, message);
+    }).catch(function () {
+      if (!pendingMessage || pendingMessage.sequence <= message.sequence) morphTarget(target, message);
+    }).finally(function () {
+      updateRunning = false;
+      processPending();
+    });
+  }
+
+  function update(message) {
+    if (!Number.isInteger(message.sequence) || message.sequence <= latestSequence || !message.payload) return;
+    latestSequence = message.sequence;
+    pendingMessage = message;
+    processPending();
+  }
+
+  window.__MELODY_MATHJAX_READY__ = processPending;
 
   window.addEventListener('message', function (event) {
     var message = event.data;

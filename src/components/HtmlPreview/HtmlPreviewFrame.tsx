@@ -33,7 +33,7 @@ export default function HtmlPreviewFrame({ content, onWordClick, onWordHover, on
   }, []);
   const source = useMemo(() => !nonce || tooLarge ? '' : streaming ? buildShellDocument({ ...identity, darkMode }) : buildStaticDocument({ ...identity, content, darkMode }), [content, darkMode, identity, nonce, streaming, tooLarge]);
 
-  useEffect(() => { setReady(false); setRuntimeError(''); sequence.current = 0; }, [source]);
+  useEffect(() => { setReady(false); setRuntimeError(''); sequence.current = 0; if (!streaming) setHeight(DEFAULT_HEIGHT); }, [source, streaming]);
   useEffect(() => {
     const handler = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow) return;
@@ -43,7 +43,7 @@ export default function HtmlPreviewFrame({ content, onWordClick, onWordHover, on
       if (message.type === FRAME_ERROR) setRuntimeError(message.message);
       if (message.type === FRAME_HEIGHT) {
         const measured = Math.max(message.height, MIN_HEIGHT);
-        setHeight((current) => streaming ? Math.max(current, measured) : measured);
+        setHeight(measured);
       }
       if (message.type === FRAME_WORD_HOVER) onWordHover?.(offsetRect(message));
       if (message.type === FRAME_WORD_LEAVE) onWordLeave?.();

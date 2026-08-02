@@ -4,8 +4,18 @@
   function measure() {
     scheduled = false;
     try {
-      var height = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0, document.documentElement.offsetHeight, document.body ? document.body.offsetHeight : 0);
-      parent.postMessage({ type: config.heightType, frameId: config.frameId, nonce: config.nonce, height: height }, '*');
+      var body = document.body;
+      var height = 0;
+      if (body) {
+        var bodyRect = body.getBoundingClientRect();
+        var style = getComputedStyle(body);
+        height = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        Array.from(body.children).forEach(function (node) {
+          var rect = node.getBoundingClientRect();
+          height = Math.max(height, rect.bottom - bodyRect.top + parseFloat(style.paddingBottom));
+        });
+      }
+      parent.postMessage({ type: config.heightType, frameId: config.frameId, nonce: config.nonce, height: Math.max(1, Math.ceil(height)) }, '*');
     } catch (_) {}
   }
   function schedule() { if (!scheduled) { scheduled = true; requestAnimationFrame(measure); } }
