@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME_HEIGHT, FRAME_READY, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE } from '../protocol/messages';
+import { FRAME_HEIGHT, FRAME_READY, FRAME_SCROLL, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE } from '../protocol/messages';
 import { parseFrameMessage } from '../protocol/validateMessage';
 const identity = { frameId: 'f', nonce: 'n' };
 describe('parseFrameMessage', () => {
   it('accepts valid ready and height messages', () => { expect(parseFrameMessage({ type: FRAME_READY, ...identity }, identity)?.type).toBe(FRAME_READY); expect(parseFrameMessage({ type: FRAME_HEIGHT, ...identity, height: 200 }, identity)?.type).toBe(FRAME_HEIGHT); });
   it('rejects forged and invalid messages', () => { expect(parseFrameMessage({ type: FRAME_READY, frameId: 'x', nonce: 'n' }, identity)).toBeNull(); expect(parseFrameMessage({ type: FRAME_HEIGHT, ...identity, height: Infinity }, identity)).toBeNull(); });
 
+
+  it('accepts and bounds vertical scroll forwarding', () => {
+    expect(parseFrameMessage({ type: FRAME_SCROLL, ...identity, deltaY: 35 }, identity)).toEqual({ type: FRAME_SCROLL, ...identity, deltaY: 35 });
+    expect(parseFrameMessage({ type: FRAME_SCROLL, ...identity, deltaY: 500 }, identity)).toEqual({ type: FRAME_SCROLL, ...identity, deltaY: 200 });
+  });
   it('accepts a valid word-hover message with a rect', () => {
     const message = parseFrameMessage({ type: FRAME_WORD_HOVER, ...identity, word: 'entropy', context: 'Entropy is a measure of disorder.', rect: { x: 10, y: 20, width: 30, height: 12 } }, identity);
     expect(message).toEqual({ type: FRAME_WORD_HOVER, ...identity, word: 'entropy', context: 'Entropy is a measure of disorder.', rect: { x: 10, y: 20, width: 30, height: 12 } });

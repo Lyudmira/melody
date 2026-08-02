@@ -1,5 +1,5 @@
-import { FRAME_ERROR, FRAME_HEIGHT, FRAME_VISIBLE, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE } from '../protocol/messages';
-import { AUTO_HEIGHT_SOURCE, STORAGE_SHIM_SOURCE } from '../generated/frameRuntime.generated';
+import { FRAME_ERROR, FRAME_HEIGHT, FRAME_SCROLL, FRAME_VISIBLE, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE } from '../protocol/messages';
+import { AUTO_HEIGHT_SOURCE, STORAGE_SHIM_SOURCE, TOUCH_SCROLL_SOURCE } from '../generated/frameRuntime.generated';
 import { inlineScript } from './escapeInlineScript';
 import { cleanGeneratedHtml } from './cleanGeneratedHtml';
 import { normalizeGeneratedHtml } from './normalizeGeneratedHtml';
@@ -22,12 +22,12 @@ export const buildStaticDocument = ({ background, content, darkMode = false, fra
     .replace(mathJaxLoaderPattern, '')
     .replace(mathJaxConfigPattern, '');
   const withoutBase = normalized.replace(baseTagPattern, '');
-  const config = `window.__MELODY_PREVIEW_CONFIG__=${JSON.stringify({ errorType: FRAME_ERROR, frameId, heightType: FRAME_HEIGHT, nonce, visibleType: FRAME_VISIBLE })};`;
+  const config = `window.__MELODY_PREVIEW_CONFIG__=${JSON.stringify({ errorType: FRAME_ERROR, frameId, heightType: FRAME_HEIGHT, nonce, scrollType: FRAME_SCROLL, visibleType: FRAME_VISIBLE })};`;
   const visible = `window.__MELODY_PREVIEW_REQUEST_VISIBLE__=(function(){var requested=false;return function(){if(requested)return;requested=true;var reveal=function(){var fonts=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();Promise.resolve(fonts).catch(function(){}).then(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){parent.postMessage({type:window.__MELODY_PREVIEW_CONFIG__.visibleType,frameId:window.__MELODY_PREVIEW_CONFIG__.frameId,nonce:window.__MELODY_PREVIEW_CONFIG__.nonce},'*');});});});};if(document.readyState==='complete')reveal();else window.addEventListener('load',reveal,{once:true});};})();`;
   const reveal = `if(!document.documentElement.classList.contains('melody-math-loading'))window.__MELODY_PREVIEW_REQUEST_VISIBLE__();`;
   const dark = darkMode ? 'html{filter:invert(.9) hue-rotate(180deg);background:#fff}img,picture,video,canvas{filter:invert(1) hue-rotate(180deg)}' : '';
   const wordLookup = buildWordLookupSource(FRAME_WORD_HOVER, FRAME_WORD_LEAVE, FRAME_WORD_CLICK);
-  const injected = `<base href="about:blank"><style>html,body{margin:0;padding:0;min-height:0!important;height:auto!important;overflow-y:hidden!important;overscroll-behavior-y:none!important}html{overflow-x:auto!important}body{overflow-x:visible!important;${background ? `background:${background};` : ''}color-scheme:light dark}.melody-math-loading body{visibility:hidden}${dark}</style>${inlineScript(config)}${inlineScript(STORAGE_SHIM_SOURCE)}${inlineScript(AUTO_HEIGHT_SOURCE)}${inlineScript(wordLookup)}${inlineScript(visible)}${mathJaxBootstrap(withoutBase)}${inlineScript(reveal)}`;
+  const injected = `<base href="about:blank"><style>html,body{margin:0;padding:0;min-height:0!important;height:auto!important;overflow-y:hidden!important;overscroll-behavior-y:none!important}html{overflow-x:auto!important}body{overflow-x:visible!important;${background ? `background:${background};` : ''}color-scheme:light dark}.melody-math-loading body{visibility:hidden}${dark}</style>${inlineScript(config)}${inlineScript(STORAGE_SHIM_SOURCE)}${inlineScript(AUTO_HEIGHT_SOURCE)}${inlineScript(TOUCH_SCROLL_SOURCE)}${inlineScript(wordLookup)}${inlineScript(visible)}${mathJaxBootstrap(withoutBase)}${inlineScript(reveal)}`;
   const head = withoutBase.match(/<head\b[^>]*>/i);
   if (head?.index !== undefined) {
     const index = head.index + head[0].length;

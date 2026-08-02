@@ -70,6 +70,21 @@ test('caps width reduction at 1.5 and leaves the remainder scrollable', async ({
   await expect(frame.locator('html')).toHaveCSS('overflow-x', 'auto');
 });
 
+
+test('forwards vertical touch drags over the iframe to the Melody message scroller', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/html-preview-test');
+  const iframe = page.locator('iframe[data-preview-frame="streaming"]');
+  await page.locator('main').evaluate((main) => { main.classList.add('messages'); main.style.height = '240px'; main.style.overflow = 'auto'; });
+  await iframe.evaluate((node) => node.closest('.messages')?.scrollTo(0, 100));
+  await page.frameLocator('iframe[data-preview-frame="streaming"]').locator('body').first().evaluate(() => {
+    const touch = (identifier: number, clientX: number, clientY: number) => new Touch({ identifier, target: document.body, clientX, clientY });
+    document.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(1, 180, 420)] }));
+    document.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [touch(1, 182, 350)] }));
+  });
+  await expect.poll(() => iframe.evaluate((node) => node.closest('.messages')?.scrollTop || 0)).toBeGreaterThan(100);
+});
+
 test('preserves the reader scroll position when streaming completes', async ({ page }) => {
   await page.goto('/html-preview-test');
   await page.getByRole('button', { name: 'Grow' }).click();

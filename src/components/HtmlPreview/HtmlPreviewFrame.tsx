@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DEFAULT_HEIGHT, DEFAULT_SANDBOX, MAX_INLINE_HTML_LENGTH, MIN_HEIGHT } from './constants';
-import { FRAME_ERROR, FRAME_HEIGHT, FRAME_READY, FRAME_UPDATE, FRAME_VISIBLE, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE, type ParentUpdateMessage, type WordRect } from './protocol/messages';
+import { FRAME_ERROR, FRAME_HEIGHT, FRAME_READY, FRAME_SCROLL, FRAME_UPDATE, FRAME_VISIBLE, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE, type ParentUpdateMessage, type WordRect } from './protocol/messages';
 import { parseFrameMessage } from './protocol/validateMessage';
 import { buildShellDocument } from './source/buildShellDocument';
 import { buildStaticDocument } from './source/buildStaticDocument';
@@ -48,6 +48,11 @@ export default function HtmlPreviewFrame({ content, onWordClick, onWordHover, on
       if (!message) return;
       if (message.type === FRAME_READY && fromStreaming) setReady(true);
       if (message.type === FRAME_VISIBLE && fromStatic) setStaticVisible(true);
+      if (message.type === FRAME_SCROLL) {
+        const activeFrame = fromStatic ? staticFrameRef.current : frameRef.current;
+        const scrollContainer = activeFrame?.closest('.messages') as HTMLElement | null;
+        if (scrollContainer) scrollContainer.scrollTop += message.deltaY; else window.scrollBy(0, message.deltaY);
+      }
       if (message.type === FRAME_ERROR && fromStreaming) setRuntimeError(message.message);
       if (message.type === FRAME_HEIGHT) {
         const measured = Math.max(message.height, MIN_HEIGHT);
