@@ -43,6 +43,33 @@ test('shrinks the streaming frame after a stable smaller measurement', async ({ 
 });
 
 
+
+test('clips vertical overflow and scales moderate horizontal overflow', async ({ page }) => {
+  await page.goto('/html-preview-test');
+  const iframe = page.locator('iframe[data-preview-frame="streaming"]');
+  const frame = page.frameLocator('iframe[data-preview-frame="streaming"]');
+  await page.getByRole('button', { name: 'Grow' }).click();
+  await expect(frame.locator('#tall')).toBeAttached();
+  await expect.poll(() => iframe.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThan(600);
+  await expect(frame.locator('html')).toHaveCSS('overflow-y', 'hidden');
+
+  await page.getByRole('button', { name: 'Moderate width' }).click();
+  await expect(frame.locator('#wide')).toBeAttached();
+  await expect.poll(() => frame.locator('body').first().evaluate((body) => Number.parseFloat(body.style.zoom))).toBeLessThan(1);
+  await expect.poll(() => frame.locator('html').evaluate((html) => html.scrollWidth)).toBeLessThanOrEqual(await frame.locator('html').evaluate((html) => html.clientWidth));
+});
+
+test('caps width reduction at 1.5 and leaves the remainder scrollable', async ({ page }) => {
+  await page.goto('/html-preview-test');
+  const frame = page.frameLocator('iframe[data-preview-frame="streaming"]');
+  await page.getByRole('button', { name: 'Extreme width' }).click();
+  await expect(frame.locator('#wide')).toBeAttached();
+  await expect.poll(() => frame.locator('body').first().evaluate((body) => Number.parseFloat(body.style.zoom))).toBeCloseTo(2 / 3, 2);
+  await expect.poll(() => frame.locator('#wide').evaluate((node) => node.getBoundingClientRect().width)).toBeCloseTo(1600 / 1.5, 0);
+  await expect.poll(() => frame.locator('html').evaluate((html) => html.scrollWidth > html.clientWidth)).toBe(true);
+  await expect(frame.locator('html')).toHaveCSS('overflow-x', 'auto');
+});
+
 test('preserves the reader scroll position when streaming completes', async ({ page }) => {
   await page.goto('/html-preview-test');
   await page.getByRole('button', { name: 'Grow' }).click();
