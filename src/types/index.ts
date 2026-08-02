@@ -1,5 +1,7 @@
 export type ReasoningEffort = 'low' | 'medium' | 'high';
 
+export type ModelStage = 'direct' | 'html' | 'source';
+
 export interface FolderRecord {
   createdAt: number;
   id: string;
@@ -50,11 +52,14 @@ export interface AttachmentRecord {
 
 export interface MelodySettings {
   id: 'app';
+  experimentalModelMode?: boolean;
   directHtmlTestMode?: boolean;
   betterAnswer?: boolean;
   veryComplexAnswer?: boolean;
   directHtmlSystemPrompt?: string;
+  htmlModel?: string;
   htmlSystemPrompt?: string;
+  sourceModel?: string;
   sourceSystemPrompt?: string;
   onboardingCompleted?: boolean;
   learningInterests?: string[];
@@ -70,4 +75,10 @@ export interface MelodySettings {
   updatedAt: number;
 }
 
-export interface ModelCard { id: string }
+export interface ModelCard {
+  capabilities?: readonly ModelStage[];
+  id: string;
+  label?: string;
+  name?: string;
+  stages?: readonly ModelStage[];
+}

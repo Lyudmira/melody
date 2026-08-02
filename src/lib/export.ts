@@ -1,7 +1,7 @@
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { z } from 'zod';
 import type { AttachmentRecord, FolderRecord, MelodySettings, MessageRecord, SessionRecord } from '@/types';
-import { MelodyDB } from './db';
+import { hydrateSettings, MelodyDB } from './db';
 
 const idSchema = z.string().min(1);
 const timestampSchema = z.number().finite().nonnegative();
@@ -47,11 +47,14 @@ const sessionSchema = z.object({
 }).strict();
 const settingsSchema = z.object({
   id: z.literal('app'),
+  experimentalModelMode: z.boolean().optional(),
   directHtmlTestMode: z.boolean().optional(),
   betterAnswer: z.boolean().optional(),
   veryComplexAnswer: z.boolean().optional(),
   directHtmlSystemPrompt: z.string().optional(),
+  htmlModel: z.string().min(1).optional(),
   htmlSystemPrompt: z.string().optional(),
+  sourceModel: z.string().min(1).optional(),
   sourceSystemPrompt: z.string().optional(),
   onboardingCompleted: z.boolean().optional(),
   learningInterests: z.array(z.string()).optional(),
@@ -155,7 +158,7 @@ export const importBackup = async (db: MelodyDB, file: File) => {
     await db.folders.bulkPut(parsed.folders as FolderRecord[]);
     await db.sessions.bulkPut(parsed.sessions as SessionRecord[]);
     await db.messages.bulkPut(parsed.messages as MessageRecord[]);
-    if (parsed.settings) await db.settings.put(parsed.settings as MelodySettings);
+    if (parsed.settings) await db.settings.put(hydrateSettings(parsed.settings as MelodySettings));
   });
 };
 

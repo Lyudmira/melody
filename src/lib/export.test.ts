@@ -9,12 +9,20 @@ const validBackup = () => ({
     { content: 'Answer', createdAt: 2, id: 'message-2', parentId: 'message-1', role: 'assistant', sessionId: 'session-1', updatedAt: 2 },
   ],
   sessions: [{ createdAt: 1, favorite: false, folderId: 'folder-1', id: 'session-1', parentSessionId: undefined as string | undefined, pinned: false, title: 'Conversation', updatedAt: 2 }],
-  settings: { veryComplexAnswer: true, fluentLanguages: ['English'], id: 'app', language: 'en-US', learningGoal: 'Learn history', learningInterests: ['History'], learningLanguages: ['Français'], model: 'gpt-5.5', onboardingCompleted: true, primaryLanguage: 'English', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: 1 },
+  settings: { experimentalModelMode: true, htmlModel: 'gpt-5.5', sourceModel: 'gpt-5.6-xhigh', veryComplexAnswer: true, fluentLanguages: ['English'], id: 'app', language: 'en-US', learningGoal: 'Learn history', learningInterests: ['History'], learningLanguages: ['Français'], model: 'gpt-5.5', onboardingCompleted: true, primaryLanguage: 'English', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: 1 },
 });
 
 describe('parseBackupData', () => {
   it('accepts a complete backup with valid references', () => {
     expect(parseBackupData(validBackup())).toEqual(validBackup());
+  });
+
+
+  it('accepts legacy settings without experimental model fields', () => {
+    const backup = validBackup();
+    const { experimentalModelMode: _experimentalModelMode, htmlModel: _htmlModel, sourceModel: _sourceModel, ...legacySettings } = backup.settings;
+    backup.settings = legacySettings as typeof backup.settings;
+    expect(parseBackupData(backup).settings).not.toHaveProperty('experimentalModelMode');
   });
 
   it('rejects records whose runtime shape does not match Melody data', () => {

@@ -34,7 +34,15 @@ export async function* parseOpenAiSse(body: ReadableStream<Uint8Array>): AsyncIt
 
 export class GatewayGenerationProvider implements GenerationProvider {
   async *stream(request: ProviderRequest): AsyncIterable<ProviderChunk> {
-    const config = request.stage === 'source' ? (request.provider === 'chat' ? getGatewayConfig() : getGeminiSourceGatewayConfig()) : request.stage === 'html' || request.stage === 'direct' ? getHtmlGatewayConfig() : getPreambleGatewayConfig();
+    const config = request.provider === 'chat'
+      ? getGatewayConfig()
+      : request.provider === 'gemini'
+        ? getHtmlGatewayConfig()
+        : request.stage === 'source'
+          ? getGeminiSourceGatewayConfig()
+          : request.stage === 'html' || request.stage === 'direct'
+            ? getHtmlGatewayConfig()
+            : getPreambleGatewayConfig();
     const body = typeof request.body === 'object' && request.body !== null ? { ...(request.body as Record<string, unknown>), stream_options: { include_usage: true } } : request.body;
     const response = await fetch(`${config.baseURL}/chat/completions`, { body: JSON.stringify(body), headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' }, method: 'POST', signal: request.signal });
     if (!response.ok || !response.body) throw new ProviderError(`Upstream request failed with ${response.status}`, response.status === 408 || response.status === 429 || response.status >= 500, response.status);

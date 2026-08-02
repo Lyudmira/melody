@@ -6,5 +6,5 @@ export interface GenerationSnapshot { id: string; sessionId: string; requestMess
 export interface Lease { jobId: string; runId: string; userId: string; token: string; version: number; attempt: number; maxAttempts: number }
 export interface ProviderUsage { inputTokens: number; outputTokens: number }
 export interface ProviderChunk { text?: string; usage?: ProviderUsage }
-export interface ProviderRequest { stage: 'source' | 'html' | 'direct' | 'preamble'; provider?: 'chat' | 'gemini'; body: unknown; signal: AbortSignal }
+export interface ProviderRequest { stage: 'source' | 'html' | 'direct' | 'preamble'; provider?: 'chat' | 'gemini' | 'gateway'; body: unknown; signal: AbortSignal }
 export interface GenerationProvider { stream(request: ProviderRequest): AsyncIterable<ProviderChunk> }

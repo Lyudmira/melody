@@ -12,10 +12,10 @@ const pools: Array<{ end(): Promise<void> }> = [];
 afterEach(async () => { while (pools.length) await pools.pop()!.end(); });
 
 class FakeProvider implements GenerationProvider {
-  calls: ProviderRequest['stage'][] = [];
+  calls: ProviderRequest[] = [];
   constructor(private readonly handlers: Partial<Record<ProviderRequest['stage'], () => AsyncIterable<ProviderChunk>>>) {}
   stream(request: ProviderRequest) {
-    this.calls.push(request.stage);
+    this.calls.push(request);
     const handler = this.handlers[request.stage];
     if (!handler) throw new Error(`Unexpected stage ${request.stage}`);
     return handler();
@@ -24,7 +24,7 @@ class FakeProvider implements GenerationProvider {
 const chunks = (...values: string[]) => async function* () { for (const value of values) yield { text: value }; yield { usage: { inputTokens: 100, outputTokens: 50 } }; };
 const failure = (error: Error) => async function* () { throw error; };
 
-async function setup(mode: 'source_html' | 'direct_html' = 'source_html', stage = 'queued', source = '', html = '') {
+async function setup(mode: 'source_html' | 'direct_html' = 'source_html', stage = 'queued', source = '', html = '', sourceProvider: 'chat' | 'gemini' = 'gemini', htmlProvider: 'chat' | 'gemini' = 'gemini') {
   const test = await createTestPostgres();
   pools.push(test.pool);
   const userId = randomUUID(), sessionId = randomUUID(), requestId = randomUUID(), assistantId = randomUUID(), runId = randomUUID(), jobId = randomUUID();
@@ -32,7 +32,7 @@ async function setup(mode: 'source_html' | 'direct_html' = 'source_html', stage 
   await test.pool.query("INSERT INTO chat_sessions(id,user_id,title,message_count) VALUES($1,$2,'session',2)", [sessionId, userId]);
   await test.pool.query("INSERT INTO messages(id,user_id,session_id,ordinal,role,status,content,completed_at) VALUES($1,$2,$3,0,'user','completed','Explain queues',now())", [requestId, userId, sessionId]);
   await test.pool.query("INSERT INTO messages(id,user_id,session_id,ordinal,role,status,content) VALUES($1,$2,$3,1,'assistant','pending','')", [assistantId, userId, sessionId]);
-  await test.pool.query(`INSERT INTO generation_runs(id,user_id,session_id,request_message_id,assistant_message_id,client_request_id,request_fingerprint,kind,mode,status,stage,source_provider,source_model,html_provider,html_model,preamble_provider,preamble_model,reasoning_effort,configuration,source_content,html_content) VALUES($1,$2,$3,$4,$5,'request','${'a'.repeat(64)}',$6,$6,'pending',$7,'gemini','source-model','gateway','html-model','gateway','preamble-model','medium',$8::jsonb,$9,$10)`, [runId, userId, sessionId, requestId, assistantId, mode, stage, JSON.stringify({ sourcePrompt: 'source', directPrompt: 'direct', htmlPrompt: 'html', profilePrompt: '', language: 'en-US' }), source || null, html || null]);
+  await test.pool.query(`INSERT INTO generation_runs(id,user_id,session_id,request_message_id,assistant_message_id,client_request_id,request_fingerprint,kind,mode,status,stage,source_provider,source_model,html_provider,html_model,preamble_provider,preamble_model,reasoning_effort,configuration,source_content,html_content) VALUES($1,$2,$3,$4,$5,'request','${'a'.repeat(64)}',$6,$6,'pending',$7,$11,'source-model',$12,'html-model','gateway','preamble-model','medium',$8::jsonb,$9,$10)`, [runId, userId, sessionId, requestId, assistantId, mode, stage, JSON.stringify({ sourcePrompt: 'source', directPrompt: 'direct', htmlPrompt: 'html', profilePrompt: '', language: 'en-US' }), source || null, html || null, sourceProvider, htmlProvider]);
   await test.pool.query("INSERT INTO generation_jobs(id,user_id,run_id,job_type) VALUES($1,$2,$3,'generation')", [jobId, userId, runId]);
   const repository = new GenerationRepository(test.pool as GenerationDatabase);
   const lease = await repository.claim('worker', 30_000) as Lease;
@@ -69,8 +69,24 @@ describe('GenerationPipeline', () => {
     const state = await setup('direct_html');
     const provider = new FakeProvider({ direct: chunks(validHtml), preamble: chunks('{Intro}{Title}') });
     await runPipeline(state, provider);
-    expect(provider.calls.sort()).toEqual(['direct', 'preamble'].sort());
+    expect(provider.calls.map((call) => call.stage).sort()).toEqual(['direct', 'preamble'].sort());
+    expect(provider.calls.find((call) => call.stage === 'direct')?.provider).toBe('gemini');
     expect((await state.pool.query('SELECT status FROM generation_runs WHERE id=$1', [state.runId])).rows[0].status).toBe('completed');
+  });
+
+  it('routes each durable stage through its persisted provider', async () => {
+    const state = await setup('source_html', 'queued', '', '', 'gemini', 'chat');
+    const provider = new FakeProvider({ source: chunks('source'), html: chunks(validHtml), preamble: chunks('{Intro}{Title}') });
+    await runPipeline(state, provider);
+    expect(provider.calls.find((call) => call.stage === 'source')?.provider).toBe('gemini');
+    expect(provider.calls.find((call) => call.stage === 'html')?.provider).toBe('chat');
+  });
+
+  it('routes direct HTML through the persisted HTML provider', async () => {
+    const state = await setup('direct_html', 'queued', '', '', 'gemini', 'chat');
+    const provider = new FakeProvider({ direct: chunks(validHtml), preamble: chunks('{Intro}{Title}') });
+    await runPipeline(state, provider);
+    expect(provider.calls.find((call) => call.stage === 'direct')?.provider).toBe('chat');
   });
 
   it('degrades preamble failure and still completes the main answer', async () => {
@@ -110,8 +126,8 @@ describe('GenerationPipeline', () => {
     await state.pool.query('UPDATE generation_jobs SET attempt_count=1 WHERE id=$1', [state.lease.jobId]);
     const provider = new FakeProvider({ html: chunks(validHtml), preamble: chunks('{Intro}{Title}') });
     await runPipeline({ ...state, lease: { ...state.lease, attempt: 2 } }, provider);
-    expect(provider.calls).not.toContain('source');
-    expect(provider.calls).toContain('html');
+    expect(provider.calls.map((call) => call.stage)).not.toContain('source');
+    expect(provider.calls.find((call) => call.stage === 'html')?.provider).toBe('gemini');
   });
 
   it('cancels during streaming and persists cancelled state', async () => {

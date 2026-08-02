@@ -3,7 +3,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 
 import {
-  DEFAULT_SESSION_AVATAR, defaultSettingsValue, type AttachmentMetadataDto, type FolderDto, type MessageDto, settingsValueSchema,
+  DEFAULT_SESSION_AVATAR, defaultSettingsValue, hydrateSettingsValue, type AttachmentMetadataDto, type FolderDto, type MessageDto, settingsValueSchema,
   type SessionDto, type SettingsDto, type SettingsValue,
 } from '@/lib/workspace-contract';
 
@@ -45,7 +45,7 @@ type MessageRow = {
   import_source: string | null; metadata: Record<string, unknown>; ordinal: number; parent_id: string | null; preamble: string | null;
   revision: number; role: MessageDto['role']; session_id: string; source_content: string | null; status: MessageDto['status']; updated_at: Date | string;
 };
-const settingsDto = (row: SettingsRow): SettingsDto => ({ settings: settingsValueSchema.parse({ ...defaultSettingsValue(), ...row.settings }), updatedAt: iso(row.updated_at)!, version: row.version });
+const settingsDto = (row: SettingsRow): SettingsDto => ({ settings: hydrateSettingsValue(row.settings), updatedAt: iso(row.updated_at)!, version: row.version });
 const folderDto = (row: FolderRow): FolderDto => ({ createdAt: iso(row.created_at)!, id: row.id, name: row.name, sort: row.sort_order, updatedAt: iso(row.updated_at)! });
 const sessionDto = (row: SessionRow): SessionDto => ({ archivedAt: iso(row.archived_at), avatar: row.avatar, createdAt: iso(row.created_at)!, favorite: row.favorite, folderId: row.folder_id, forkedFromMessageId: row.forked_from_message_id, id: row.id, lastMessageAt: iso(row.last_message_at), messageCount: row.message_count, parentSessionId: row.parent_session_id, pinned: row.pinned, revision: row.revision, title: row.title, updatedAt: iso(row.updated_at)! });
 const messageDto = (row: MessageRow, attachments: AttachmentMetadataDto[] = []): MessageDto => ({ attachments, completedAt: iso(row.completed_at), content: row.content, createdAt: iso(row.created_at)!, fromModel: row.from_model, id: row.id, importSource: row.import_source, metadata: row.metadata, ordinal: row.ordinal, parentId: row.parent_id, preamble: row.preamble, revision: row.revision, role: row.role, sessionId: row.session_id, sourceContent: row.source_content, status: row.status, updatedAt: iso(row.updated_at)! });

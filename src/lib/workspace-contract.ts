@@ -11,8 +11,10 @@ export const settingsValueSchema = z.object({
   betterAnswer: z.boolean().default(false),
   veryComplexAnswer: z.boolean().default(false),
   directHtmlSystemPrompt: z.string().default(DIRECT_HTML_SYSTEM_PROMPT),
+  experimentalModelMode: z.boolean().default(false),
   directHtmlTestMode: z.boolean().default(false),
   fluentLanguages: z.array(z.string()).default([]),
+  htmlModel: z.string().min(1).default('gemini-3.5-flash-extra-low'),
   htmlSystemPrompt: z.string().default(HTML_GENERATION_SYSTEM_PROMPT),
   language: z.string().min(1).default('en-US'),
   learningGoal: z.string().default(''),
@@ -23,12 +25,17 @@ export const settingsValueSchema = z.object({
   primaryLanguage: z.string().default(''),
   reasoningEffort: z.enum(['low', 'medium', 'high']).default('medium'),
   sendMode: z.enum(['cmdEnter', 'enter']).default('enter'),
+  sourceModel: z.string().min(1).default('gemini-3.5-flash-extra-low'),
   sourceSystemPrompt: z.string().default(SOURCE_GENERATION_SYSTEM_PROMPT),
   theme: z.enum(['dark', 'light', 'system']).default('system'),
 });
 
 export type SettingsValue = z.infer<typeof settingsValueSchema>;
 export const defaultSettingsValue = (): SettingsValue => settingsValueSchema.parse({});
+export const hydrateSettingsValue = (settings: Partial<SettingsValue>): SettingsValue => settingsValueSchema.parse({
+  ...settings,
+  sourceModel: settings.sourceModel ?? (settings.veryComplexAnswer ? 'gpt-5.6-xhigh' : settings.betterAnswer ? 'gpt-5.5' : undefined),
+});
 
 export const publicSettingsPatchSchema = settingsValueSchema
   .omit({ directHtmlSystemPrompt: true, htmlSystemPrompt: true, sourceSystemPrompt: true })

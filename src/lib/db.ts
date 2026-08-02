@@ -36,6 +36,23 @@ export const dateTitle = () => {
   return `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 };
 
+export const DEFAULT_EXPERIMENTAL_MODEL = 'gemini-3.5-flash-extra-low';
+export const GPT_5_6_MAX_MODEL = 'gpt-5.6-xhigh';
+
 export const defaultSettings = (): MelodySettings => ({
-  id: 'app', directHtmlTestMode: false, betterAnswer: false, veryComplexAnswer: false, directHtmlSystemPrompt: DIRECT_HTML_SYSTEM_PROMPT, htmlSystemPrompt: HTML_GENERATION_SYSTEM_PROMPT, sourceSystemPrompt: SOURCE_GENERATION_SYSTEM_PROMPT, onboardingCompleted: false, learningInterests: [], learningGoal: '', primaryLanguage: '', fluentLanguages: [], learningLanguages: [], language: 'en-US', model: 'gpt-5.5', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: Date.now(),
+  id: 'app', experimentalModelMode: false, directHtmlTestMode: false, betterAnswer: false, veryComplexAnswer: false, directHtmlSystemPrompt: DIRECT_HTML_SYSTEM_PROMPT, htmlModel: DEFAULT_EXPERIMENTAL_MODEL, htmlSystemPrompt: HTML_GENERATION_SYSTEM_PROMPT, sourceModel: DEFAULT_EXPERIMENTAL_MODEL, sourceSystemPrompt: SOURCE_GENERATION_SYSTEM_PROMPT, onboardingCompleted: false, learningInterests: [], learningGoal: '', primaryLanguage: '', fluentLanguages: [], learningLanguages: [], language: 'en-US', model: 'gpt-5.5', reasoningEffort: 'medium', sendMode: 'enter', theme: 'system', updatedAt: Date.now(),
 });
+
+export const legacySourceModel = (settings: Pick<MelodySettings, 'betterAnswer' | 'model' | 'veryComplexAnswer'>) =>
+  settings.veryComplexAnswer ? GPT_5_6_MAX_MODEL : settings.betterAnswer ? 'gpt-5.5' : DEFAULT_EXPERIMENTAL_MODEL;
+
+export const hydrateSettings = (settings: MelodySettings): MelodySettings => {
+  const defaults = defaultSettings();
+  return {
+    ...defaults,
+    ...settings,
+    experimentalModelMode: settings.experimentalModelMode ?? false,
+    htmlModel: settings.htmlModel ?? DEFAULT_EXPERIMENTAL_MODEL,
+    sourceModel: settings.sourceModel ?? legacySourceModel(settings),
+  };
+};

@@ -8,9 +8,12 @@ import { defaultSettingsValue, settingsValueSchema } from '@/lib/workspace-contr
 import type { GenerationConfigResolver } from './config';
 import { resolveGenerationConfig } from './config';
 import type { GenerationCreateInput } from './contract';
+import { resolveConfiguredModel } from '@/lib/server/model-routing';
+import type { ModelStage, ServerModelCatalogEntry } from '@/lib/server/model-catalog';
 import { GenerationRepository, inGenerationTransaction, type GenerationDatabase } from './repository';
 
 export class GenerationConflictError extends Error {}
+export class GenerationModelError extends Error {}
 export class QuotaExceededError extends Error {
   constructor(public readonly reason: 'global-limit' | 'user-limit') {
     super('Question quota exceeded');
@@ -25,13 +28,18 @@ export const generationRequestFingerprint = (input: GenerationCreateInput) => cr
   content: input.content,
   forkFromMessageId: input.forkFromMessageId ?? null,
   sessionId: input.sessionId,
+  ...(input.options.htmlModel ? { htmlModel: input.options.htmlModel } : {}),
+  ...(input.options.sourceModel ? { sourceModel: input.options.sourceModel } : {}),
   webSearch: input.options.webSearch ?? false,
 })).digest('hex');
+
+export type GenerationModelResolver = (id: string, stage: ModelStage) => ServerModelCatalogEntry | undefined;
 
 export class GenerationService {
   constructor(
     private readonly database?: GenerationDatabase,
     private readonly configResolver: GenerationConfigResolver = resolveGenerationConfig,
+    private readonly modelResolver: GenerationModelResolver = resolveConfiguredModel,
   ) {}
 
   private async db() {
@@ -145,16 +153,25 @@ export class GenerationService {
         profilePrompt: profile,
         language: settings.primaryLanguage || settings.language,
       };
-      const sourceProvider = settings.betterAnswer || settings.veryComplexAnswer ? 'chat' : 'gemini';
-      const sourceModel = settings.veryComplexAnswer ? GPT_5_6_MAX_MODEL : settings.betterAnswer ? settings.model : providerConfig.geminiSourceModel;
+      const legacySourceProvider = settings.betterAnswer || settings.veryComplexAnswer ? 'chat' : 'gemini';
+      const legacySourceModel = settings.veryComplexAnswer ? GPT_5_6_MAX_MODEL : settings.betterAnswer ? settings.model : providerConfig.geminiSourceModel;
+      const selectedSource = input.options.sourceModel ? this.modelResolver(input.options.sourceModel, 'source') : undefined;
+      const htmlStage = mode === 'direct_html' ? 'direct' : 'html';
+      const selectedHtml = input.options.htmlModel ? this.modelResolver(input.options.htmlModel, htmlStage) : undefined;
+      if (input.options.sourceModel && !selectedSource) throw new GenerationModelError(`Model ${input.options.sourceModel} is not allowed for source generation`);
+      if (input.options.htmlModel && !selectedHtml) throw new GenerationModelError(`Model ${input.options.htmlModel} is not allowed for ${htmlStage} generation`);
+      const sourceProvider = selectedSource?.provider ?? legacySourceProvider;
+      const sourceModel = selectedSource?.id ?? legacySourceModel;
+      const htmlProvider = selectedHtml?.provider ?? 'gemini';
+      const htmlModel = selectedHtml?.id ?? providerConfig.htmlModel;
 
       await client.query(
         `INSERT INTO generation_runs(
           id,user_id,session_id,request_message_id,assistant_message_id,client_request_id,request_fingerprint,
           kind,mode,status,stage,source_provider,source_model,html_provider,html_model,preamble_provider,
           preamble_model,reasoning_effort,web_search,configuration
-        ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8,'pending','queued',$9,$10,'gateway',$11,'gateway',$12,$13,$14,$15::jsonb)`,
-        [runId, user.id, sessionId, requestId, assistantId, input.clientRequestId, requestFingerprint, mode, sourceProvider, sourceModel, providerConfig.htmlModel, providerConfig.preambleModel, settings.reasoningEffort, input.options.webSearch ?? false, JSON.stringify(configuration)],
+        ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8,'pending','queued',$9,$10,$11,$12,'gateway',$13,$14,$15,$16::jsonb)`,
+        [runId, user.id, sessionId, requestId, assistantId, input.clientRequestId, requestFingerprint, mode, sourceProvider, sourceModel, htmlProvider, htmlModel, providerConfig.preambleModel, settings.reasoningEffort, input.options.webSearch ?? false, JSON.stringify(configuration)],
       );
       await client.query("INSERT INTO generation_jobs(user_id,run_id,job_type,payload,max_attempts) VALUES($1,$2,'generation','{}',3)", [user.id, runId]);
       await GenerationRepository.appendEvent(client, user.id, runId, 'status', { status: 'queued', stage: 'queued' });

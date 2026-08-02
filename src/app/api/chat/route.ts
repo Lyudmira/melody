@@ -1,10 +1,9 @@
 import { auth } from '@/lib/auth';
-import { GPT_5_6_MAX_MODEL } from '@/lib/answer-quality';
 import { accessIdentity } from '@/lib/access';
 import { authorizeQuestionStage } from '@/lib/usage';
 import { includeStreamUsage, withUsageStreaming } from '@/lib/server/generation/metered-stream';
 import { injectFlashThinkingInstruction } from '@/lib/flash-thinking';
-import { getGatewayConfig } from '@/lib/config';
+import { gatewayConfigForProvider, resolveConfiguredModel } from '@/lib/server/model-routing';
 import type { ReasoningEffort } from '@/types';
 import { searchContext, searchWeb } from '@/lib/web-search';
 
@@ -21,10 +20,11 @@ interface ChatBody {
 export const POST = auth(async (request) => {
   if (!request.auth) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   const body = (await request.json()) as ChatBody;
-  const config = getGatewayConfig();
-  if (!config.allowedModels.includes(body.model) && body.model !== GPT_5_6_MAX_MODEL) {
+  const selectedModel = resolveConfiguredModel(body.model, 'source');
+  if (!selectedModel) {
     return Response.json({ error: `Model ${body.model} is not allowed` }, { status: 400 });
   }
+  const config = gatewayConfigForProvider(selectedModel.provider);
   if (!['low', 'medium', 'high'].includes(body.reasoningEffort)) {
     return Response.json({ error: 'Invalid reasoning effort' }, { status: 400 });
   }
