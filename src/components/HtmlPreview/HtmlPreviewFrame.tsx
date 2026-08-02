@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DEFAULT_HEIGHT, DEFAULT_SANDBOX, MAX_INLINE_HTML_LENGTH, MIN_HEIGHT } from './constants';
-import { FRAME_ERROR, FRAME_HEIGHT, FRAME_READY, FRAME_UPDATE, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE, type ParentUpdateMessage, type WordRect } from './protocol/messages';
+import { FRAME_ERROR, FRAME_HEIGHT, FRAME_READY, FRAME_UPDATE, FRAME_VISIBLE, FRAME_WORD_CLICK, FRAME_WORD_HOVER, FRAME_WORD_LEAVE, type ParentUpdateMessage, type WordRect } from './protocol/messages';
 import { parseFrameMessage } from './protocol/validateMessage';
 import { buildShellDocument } from './source/buildShellDocument';
 import { buildStaticDocument } from './source/buildStaticDocument';
@@ -16,8 +16,11 @@ export default function HtmlPreviewFrame({ content, onWordClick, onWordHover, on
   const [nonce, setNonce] = useState('');
   const identity = useMemo(() => ({ frameId, nonce }), [frameId, nonce]);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const staticFrameRef = useRef<HTMLIFrameElement>(null);
   const sequence = useRef(0);
   const [height, setHeight] = useState(DEFAULT_HEIGHT);
+  const [staticHeight, setStaticHeight] = useState(DEFAULT_HEIGHT);
+  const [staticVisible, setStaticVisible] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [ready, setReady] = useState(false);
   const [runtimeError, setRuntimeError] = useState('');
@@ -31,19 +34,24 @@ export default function HtmlPreviewFrame({ content, onWordClick, onWordHover, on
     observer.observe(root, { attributeFilter: ['class'], attributes: true });
     return () => observer.disconnect();
   }, []);
-  const source = useMemo(() => !nonce || tooLarge ? '' : streaming ? buildShellDocument({ ...identity, darkMode }) : buildStaticDocument({ ...identity, content, darkMode }), [content, darkMode, identity, nonce, streaming, tooLarge]);
+  const shellSource = useMemo(() => !nonce || tooLarge ? '' : buildShellDocument({ ...identity, darkMode }), [darkMode, identity, nonce, tooLarge]);
+  const staticSource = useMemo(() => !nonce || tooLarge || streaming ? '' : buildStaticDocument({ ...identity, content, darkMode }), [content, darkMode, identity, nonce, streaming, tooLarge]);
 
-  useEffect(() => { setReady(false); setRuntimeError(''); sequence.current = 0; }, [source]);
+  useEffect(() => { setReady(false); setRuntimeError(''); sequence.current = 0; }, [shellSource]);
+  useEffect(() => { if (!streaming) { setStaticHeight(height); setStaticVisible(false); } }, [height, staticSource, streaming]);
   useEffect(() => {
     const handler = (event: MessageEvent) => {
-      if (event.source !== frameRef.current?.contentWindow) return;
+      const fromStreaming = event.source === frameRef.current?.contentWindow;
+      const fromStatic = event.source === staticFrameRef.current?.contentWindow;
+      if (!fromStreaming && !fromStatic) return;
       const message = parseFrameMessage(event.data, identity);
       if (!message) return;
-      if (message.type === FRAME_READY) setReady(true);
+      if (message.type === FRAME_READY && fromStreaming) setReady(true);
+      if (message.type === FRAME_VISIBLE && fromStatic) setStaticVisible(true);
       if (message.type === FRAME_ERROR) setRuntimeError(message.message);
       if (message.type === FRAME_HEIGHT) {
         const measured = Math.max(message.height, MIN_HEIGHT);
-        setHeight(measured);
+        if (fromStatic) setStaticHeight(measured); else setHeight(measured);
       }
       if (message.type === FRAME_WORD_HOVER) onWordHover?.(offsetRect(message));
       if (message.type === FRAME_WORD_LEAVE) onWordLeave?.();
@@ -66,5 +74,8 @@ export default function HtmlPreviewFrame({ content, onWordClick, onWordHover, on
   if (!nonce) return <div className="htmlPreviewFallback">Preparing preview…</div>;
   if (tooLarge) return <div className="htmlPreviewFallback">HTML document is too large to preview inline.</div>;
   if (runtimeError) return <div className="htmlPreviewFallback">Preview runtime failed: {runtimeError}</div>;
-  return <iframe className="htmlPreviewIframe" key={streaming ? 'shell' : 'static'} ref={frameRef} referrerPolicy="no-referrer" sandbox={DEFAULT_SANDBOX} srcDoc={source} style={{ height }} title="Generated HTML preview"/>;
+  return <div style={{ height: streaming || !staticVisible ? height : staticHeight, position: 'relative' }}>
+    <iframe aria-hidden={!streaming && staticVisible} className="htmlPreviewIframe" ref={frameRef} referrerPolicy="no-referrer" sandbox={DEFAULT_SANDBOX} srcDoc={shellSource} style={{ height, left: 0, opacity: !streaming && staticVisible ? 0 : 1, position: 'absolute', top: 0 }} title={streaming ? 'Generated HTML preview' : 'Generated HTML preview placeholder'}/>
+    {!streaming && <iframe className="htmlPreviewIframe" ref={staticFrameRef} referrerPolicy="no-referrer" sandbox={DEFAULT_SANDBOX} srcDoc={staticSource} style={{ height: staticHeight, left: 0, opacity: staticVisible ? 1 : 0, position: 'absolute', top: 0 }} title="Generated HTML preview"/>}
+  </div>;
 }
