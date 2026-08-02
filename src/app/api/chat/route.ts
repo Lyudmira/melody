@@ -3,6 +3,7 @@ import { GPT_5_6_MAX_MODEL } from '@/lib/answer-quality';
 import { accessIdentity } from '@/lib/access';
 import { authorizeQuestionStage } from '@/lib/usage';
 import { includeStreamUsage, withUsageStreaming } from '@/lib/server/generation/metered-stream';
+import { injectFlashThinkingInstruction } from '@/lib/flash-thinking';
 import { getGatewayConfig } from '@/lib/config';
 import type { ReasoningEffort } from '@/types';
 import { searchContext, searchWeb } from '@/lib/web-search';
@@ -32,7 +33,7 @@ export const POST = auth(async (request) => {
   }
   const requestToken = request.headers.get('x-melody-question-token');
   if (!requestToken || !(await authorizeQuestionStage(accessIdentity(request.auth).accountKey, requestToken, 'source'))) return Response.json({ error: 'A valid question token is required.' }, { status: 403 });
-  let messages = body.systemPrompt === undefined ? body.messages : [{ role: 'system' as const, content: body.systemPrompt }, ...body.messages];
+  let messages = body.systemPrompt === undefined ? body.messages : [{ role: 'system' as const, content: injectFlashThinkingInstruction(body.systemPrompt, body.model) }, ...body.messages];
   if (body.webSearch) {
     const query = [...body.messages].reverse().find((message) => message.role === 'user')?.content.trim();
     if (!query) return Response.json({ error: 'A user query is required for web search' }, { status: 400 });

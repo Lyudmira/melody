@@ -1,3 +1,5 @@
+import { injectFlashThinkingInstruction } from './flash-thinking';
+
 export const CONCEPT_CARD_SYSTEM_PROMPT = `You produce a single short "concept card" for a learner's endless-scroll knowledge feed, similar in spirit to a Wikipedia entry teaser, not a full explanation. You will receive the learner's interests, an optional list of concepts already shown to avoid repeating, and an optional steering instruction describing what angle or difficulty to use this time.
 
 Produce exactly one new concept, distinct from anything already shown. Write three parts:
@@ -13,7 +15,7 @@ export const MAX_CONCEPT_CARD_PROFILE_LENGTH = 6_000;
 
 export const buildConceptCardCompletionBody = (profile: string, model: string, systemPrompt = CONCEPT_CARD_SYSTEM_PROMPT) => ({
   messages: [
-    { role: 'system' as const, content: systemPrompt },
+    { role: 'system' as const, content: injectFlashThinkingInstruction(systemPrompt, model) },
     { role: 'user' as const, content: profile },
   ],
   model,

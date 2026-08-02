@@ -2,6 +2,7 @@ import 'server-only';
 import { extractHtmlEnvelope } from '@/components/HtmlPreview/source/extractHtmlEnvelope';
 import { buildDirectHtmlCompletionBody } from '@/lib/direct-html-generation';
 import { buildHtmlCompletionBody } from '@/lib/html-generation';
+import { injectFlashThinkingInstruction } from '@/lib/flash-thinking';
 import { buildPreambleCompletionBody, parsePreambleEnvelope } from '@/lib/preamble-generation';
 import { buildSourceCompletionBody } from '@/lib/source-generation';
 import { recordWordExposuresInTransaction } from '@/lib/lexicon';
@@ -96,7 +97,7 @@ export class GenerationPipeline {
             lease,
             'source',
             context.sourceProvider === 'chat'
-              ? { messages: [{ role: 'system', content: context.configuration.sourcePrompt }, ...messages], model: context.sourceModel, ...(context.sourceModel.endsWith('-thinking') ? { reasoning_effort: context.reasoning } : {}), stream: true }
+              ? { messages: [{ role: 'system', content: injectFlashThinkingInstruction(context.configuration.sourcePrompt, context.sourceModel) }, ...messages], model: context.sourceModel, ...(context.sourceModel.endsWith('-thinking') ? { reasoning_effort: context.reasoning } : {}), stream: true }
               : buildSourceCompletionBody(messages, context.sourceModel, context.configuration.sourcePrompt),
             source,
             (full, delta) => this.repository.checkpoint(lease, { stage: 'source', sourceContent: full, eventType: 'source_delta', payload: { delta } }).then(() => {}),

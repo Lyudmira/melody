@@ -1,3 +1,5 @@
+import { injectFlashThinkingInstruction } from './flash-thinking';
+
 export const HTML_GENERATION_SYSTEM_PROMPT = `Your core task is to take the input content, and in accordance with the previously provided instructions and format, think through and plan it thoroughly, clarify the logic, and generate a beautifully formatted responsive HTML document that is exceptionally detailed and, as much as possible, omits nothing from the original input. This HTML should be a complete document, not a fragment. YOU WILL ALWAYS OUTPUT IN HTML.
 
 For all mathematical formulas: You will use MathJax for rendering. Do not forget to add the following at the end of the document:
@@ -52,7 +54,7 @@ export const MAX_HTML_SOURCE_LENGTH = 2_000_000;
 
 export const buildHtmlCompletionBody = (content: string, model: string, systemPrompt = HTML_GENERATION_SYSTEM_PROMPT) => ({
   messages: [
-    { role: 'system' as const, content: systemPrompt },
+    { role: 'system' as const, content: injectFlashThinkingInstruction(systemPrompt, model) },
     { role: 'user' as const, content },
   ],
   model,

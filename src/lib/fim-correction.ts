@@ -1,3 +1,5 @@
+import { injectFlashThinkingInstruction } from './flash-thinking';
+
 export const FIM_MAX_TEXT_LENGTH = 2_000_000;
 
 /**
@@ -52,7 +54,7 @@ export const buildBlankedText = (text: string, spans: FimSpan[]) => {
 
 export const buildFimCompletionBody = (text: string, spans: FimSpan[], model: string, systemPrompt = FIM_SYSTEM_PROMPT) => ({
   messages: [
-    { role: 'system' as const, content: systemPrompt },
+    { role: 'system' as const, content: injectFlashThinkingInstruction(systemPrompt, model) },
     { role: 'user' as const, content: buildBlankedText(text, spans) },
   ],
   model,

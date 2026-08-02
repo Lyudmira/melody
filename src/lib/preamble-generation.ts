@@ -1,3 +1,5 @@
+import { injectFlashThinkingInstruction } from './flash-thinking';
+
 const PREAMBLE_PROMPT_BASE = `You are about to receive a question. Another model is developing a detailed explanation of this question. Your task is simple: write one to three introductory paragraphs for a very long answer, usually about 500 words in length, meaning one long paragraph or two or three medium-length paragraphs, to lead into that model's answer. Do not reveal what that model will do, and do not try to constrain that model by saying things such as, ‘If one were to explain xxx in detail, then one should xxx.’ Write as though your only task is to provide your audience with an elegant introduction or a short prologue. NEVER output any formula, equation, mathematical notation, or mathematical expression. Do not use LaTeX, TeX, MathJax delimiters, dollar-sign math delimiters, backslash commands, superscript notation, subscript notation, or curly braces for mathematical content. Describe any mathematical idea entirely in ordinary prose without symbols.`;
 
 export const PREAMBLE_SYSTEM_PROMPT = `${PREAMBLE_PROMPT_BASE}
@@ -12,7 +14,7 @@ export const MAX_PREAMBLE_QUESTION_LENGTH = 200_000;
 
 export const buildPreambleCompletionBody = (question: string, firstTurn: boolean, model: string, systemPrompt = firstTurn ? FIRST_TURN_PREAMBLE_SYSTEM_PROMPT : PREAMBLE_SYSTEM_PROMPT) => ({
   messages: [
-    { role: 'system' as const, content: systemPrompt },
+    { role: 'system' as const, content: injectFlashThinkingInstruction(systemPrompt, model) },
     { role: 'user' as const, content: question },
   ],
   model,

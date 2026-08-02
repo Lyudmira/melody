@@ -1,5 +1,6 @@
 import 'server-only';
 import { getJimmyGatewayConfig } from './config';
+import { injectFlashThinkingInstruction } from './flash-thinking';
 import { assessWordsKnown } from './word-knowledge';
 import { getWordStates, KNOWN_READING_THRESHOLD } from './lexicon';
 import type { UsageDatabase } from './usage';
@@ -76,7 +77,7 @@ export const fetchWordDefinition = async (
   const response = await fetch(`${config.baseURL}/chat/completions`, {
     body: JSON.stringify({
       messages: [
-        { role: 'system', content: WORD_DEFINITION_SYSTEM_PROMPT },
+        { role: 'system', content: injectFlashThinkingInstruction(WORD_DEFINITION_SYSTEM_PROMPT, config.model) },
         { role: 'user', content: buildDefinitionPrompt(word, context, stage, anchorLanguages) },
       ],
       model: config.model,
