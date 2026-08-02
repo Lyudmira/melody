@@ -42,6 +42,20 @@ test('shrinks the streaming frame after a stable smaller measurement', async ({ 
   await expect.poll(() => iframe.evaluate((node) => node.getBoundingClientRect().height)).toBeLessThan(400);
 });
 
+
+test('preserves the reader scroll position when streaming completes', async ({ page }) => {
+  await page.goto('/html-preview-test');
+  await page.getByRole('button', { name: 'Grow' }).click();
+  const iframe = page.locator('iframe[title="Generated HTML preview"]');
+  await expect.poll(() => iframe.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThan(600);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const before = await page.evaluate(() => window.scrollY);
+  await page.getByRole('button', { name: 'Finish current' }).click();
+  await expect.poll(() => iframe.evaluate((node) => (node as HTMLIFrameElement).srcdoc.includes('</html>'))).toBe(true);
+  const after = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(after - before)).toBeLessThan(40);
+});
+
 test('adapts generated HTML to Melody dark mode without inverting images twice', async ({ page }) => {
   await page.goto('/html-preview-test');
   await page.locator('html').evaluate((node) => node.classList.add('dark'));

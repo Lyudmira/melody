@@ -33,7 +33,7 @@ export default function HtmlPreviewFrame({ content, onWordClick, onWordHover, on
   }, []);
   const source = useMemo(() => !nonce || tooLarge ? '' : streaming ? buildShellDocument({ ...identity, darkMode }) : buildStaticDocument({ ...identity, content, darkMode }), [content, darkMode, identity, nonce, streaming, tooLarge]);
 
-  useEffect(() => { setReady(false); setRuntimeError(''); sequence.current = 0; if (!streaming) setHeight(DEFAULT_HEIGHT); }, [source, streaming]);
+  useEffect(() => { setReady(false); setRuntimeError(''); sequence.current = 0; }, [source]);
   useEffect(() => {
     const handler = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow) return;
