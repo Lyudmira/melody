@@ -21,6 +21,10 @@ describe('preamble generation', () => {
     expect(FIRST_TURN_PREAMBLE_SYSTEM_PROMPT).toContain('output an empty first pair of {}, followed by the title inside the second pair of {}');
     expect(PREAMBLE_SYSTEM_PROMPT).toContain('a short prologue');
     expect(PREAMBLE_SYSTEM_PROMPT).toContain('Do not reveal what that model will do');
+    expect(PREAMBLE_SYSTEM_PROMPT).toContain('NEVER output any formula');
+    expect(PREAMBLE_SYSTEM_PROMPT).toContain('Do not use LaTeX');
+    expect(FIRST_TURN_PREAMBLE_SYSTEM_PROMPT).toContain('NEVER output any formula');
+    expect(FIRST_TURN_PREAMBLE_SYSTEM_PROMPT).toContain('Do not use LaTeX');
   });
   it('streams the first brace before completion', () => expect(parsePreambleEnvelope('noise{铺垫内容', true)).toEqual({ preamble: '铺垫内容' }));
   it('extracts a valid first-turn title', () => expect(parsePreambleEnvelope('{铺垫内容}{完整回答标题}', true)).toEqual({ preamble: '铺垫内容', title: '完整回答标题' }));
