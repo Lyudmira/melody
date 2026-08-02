@@ -9,6 +9,7 @@ export const DEFAULT_SESSION_AVATAR = '𝄢';
 
 export const settingsValueSchema = z.object({
   betterAnswer: z.boolean().default(false),
+  veryComplexAnswer: z.boolean().default(false),
   directHtmlSystemPrompt: z.string().default(DIRECT_HTML_SYSTEM_PROMPT),
   directHtmlTestMode: z.boolean().default(false),
   fluentLanguages: z.array(z.string()).default([]),

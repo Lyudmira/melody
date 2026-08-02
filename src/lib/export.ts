@@ -49,6 +49,7 @@ const settingsSchema = z.object({
   id: z.literal('app'),
   directHtmlTestMode: z.boolean().optional(),
   betterAnswer: z.boolean().optional(),
+  veryComplexAnswer: z.boolean().optional(),
   directHtmlSystemPrompt: z.string().optional(),
   htmlSystemPrompt: z.string().optional(),
   sourceSystemPrompt: z.string().optional(),

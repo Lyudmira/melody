@@ -4,19 +4,19 @@ import { buildHtmlCompletionBody, HTML_GENERATION_SYSTEM_PROMPT } from './html-g
 
 describe('HTML completion request', () => {
   it('places the fixed prompt before the GPT source and streams the pinned model', () => {
-    const body = buildHtmlCompletionBody('GPT source', 'gemini-3-flash-preview');
+    const body = buildHtmlCompletionBody('GPT source', 'gemini-3.5-flash-extra-low');
     expect(body).toEqual({
       messages: [
         { role: 'system', content: HTML_GENERATION_SYSTEM_PROMPT },
         { role: 'user', content: 'GPT source' },
       ],
-      model: 'gemini-3-flash-preview',
+      model: 'gemini-3.5-flash-extra-low',
       stream: true,
     });
   });
 
   it('uses an edited global renderer prompt when provided', () => {
-    const body = buildHtmlCompletionBody('GPT source', 'gemini-3-flash-preview', 'Custom HTML prompt');
+    const body = buildHtmlCompletionBody('GPT source', 'gemini-3.5-flash-extra-low', 'Custom HTML prompt');
     expect(body.messages[0]).toEqual({ role: 'system', content: 'Custom HTML prompt' });
   });
 

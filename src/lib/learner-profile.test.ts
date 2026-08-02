@@ -6,7 +6,7 @@ describe('learner profile prompt', () => {
     expect(buildLearnerProfilePrompt({ fluentLanguages: [], learningGoal: '', learningInterests: [], learningLanguages: [], primaryLanguage: '' })).toBe('');
   });
 
-  it('preserves the selected learning and language preferences', () => {
+  it('keeps the removed learner-profile prompt empty until a safe replacement is designed', () => {
     const prompt = buildLearnerProfilePrompt({
       fluentLanguages: ['English', '简体中文'],
       learningGoal: 'Understand modern European history',
@@ -14,13 +14,7 @@ describe('learner profile prompt', () => {
       learningLanguages: ['Français'],
       primaryLanguage: 'English',
     });
-    expect(prompt).toContain('Preferred response language: English.');
-    expect(prompt).toContain('Languages the learner is proficient in: English, 简体中文.');
-    expect(prompt).toContain('Languages the learner wants to learn: Français.');
-    expect(prompt).toContain('Learning interests: History, Languages.');
-    expect(prompt).toContain('What the learner wants to become or learn: Understand modern European history.');
-    expect(appendLearnerProfilePrompt('Base prompt', prompt)).toBe(`Base prompt
-
-${prompt}`);
+    expect(prompt).toBe('');
+    expect(appendLearnerProfilePrompt('Base prompt', prompt)).toBe('Base prompt');
   });
 });

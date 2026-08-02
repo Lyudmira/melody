@@ -4,12 +4,12 @@ import { buildSourceCompletionBody, SOURCE_GENERATION_SYSTEM_PROMPT } from './so
 describe('Gemini source generation', () => {
   it('uses the active global prompt and disables visible reasoning', () => {
     const messages = [{ role: 'user' as const, content: 'Question' }];
-    expect(buildSourceCompletionBody(messages, 'gemini-3-flash-preview')).toEqual({
+    expect(buildSourceCompletionBody(messages, 'gemini-3.5-flash-extra-low')).toEqual({
       messages: [{ role: 'system', content: SOURCE_GENERATION_SYSTEM_PROMPT }, ...messages],
-      model: 'gemini-3-flash-preview',
+      model: 'gemini-3.5-flash-extra-low',
       reasoning_effort: 'none',
       stream: true,
     });
-    expect(buildSourceCompletionBody(messages, 'gemini-3-flash-preview', 'Custom source prompt').messages[0]).toEqual({ role: 'system', content: 'Custom source prompt' });
+    expect(buildSourceCompletionBody(messages, 'gemini-3.5-flash-extra-low', 'Custom source prompt').messages[0]).toEqual({ role: 'system', content: 'Custom source prompt' });
   });
 });

@@ -69,5 +69,8 @@ describe('GenerationService', () => {
     await pool.query('UPDATE user_settings SET settings=$1::jsonb', [JSON.stringify({ ...defaultSettingsValue(), betterAnswer: true })]);
     const second = await service.create({ id: userId, isAdmin: false }, input(sessionId, 'request-2'));
     expect((await pool.query('SELECT source_provider,source_model FROM generation_runs WHERE id=$1', [second.snapshot.id])).rows[0]).toEqual({ source_provider: 'chat', source_model: 'gpt-5.5' });
+    await pool.query('UPDATE user_settings SET settings=$1::jsonb', [JSON.stringify({ ...defaultSettingsValue(), veryComplexAnswer: true })]);
+    const third = await service.create({ id: userId, isAdmin: false }, input(sessionId, 'request-3'));
+    expect((await pool.query('SELECT source_provider,source_model FROM generation_runs WHERE id=$1', [third.snapshot.id])).rows[0]).toEqual({ source_provider: 'chat', source_model: 'gpt-5.6-xhigh' });
   });
 });

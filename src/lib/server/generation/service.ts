@@ -1,5 +1,6 @@
 import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
+import { GPT_5_6_MAX_MODEL } from '@/lib/answer-quality';
 import { appendLearnerProfilePrompt, buildLearnerProfilePrompt } from '@/lib/learner-profile';
 import { consumeQuestionInTransaction } from '@/lib/usage';
 import { bindMessageAttachments, WorkspaceNotFoundError } from '@/lib/server/workspace/repository';
@@ -144,8 +145,8 @@ export class GenerationService {
         profilePrompt: profile,
         language: settings.primaryLanguage || settings.language,
       };
-      const sourceProvider = settings.betterAnswer ? 'chat' : 'gemini';
-      const sourceModel = settings.betterAnswer ? settings.model : providerConfig.geminiSourceModel;
+      const sourceProvider = settings.betterAnswer || settings.veryComplexAnswer ? 'chat' : 'gemini';
+      const sourceModel = settings.veryComplexAnswer ? GPT_5_6_MAX_MODEL : settings.betterAnswer ? settings.model : providerConfig.geminiSourceModel;
 
       await client.query(
         `INSERT INTO generation_runs(

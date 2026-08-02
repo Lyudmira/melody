@@ -39,7 +39,7 @@ export const inferDefinitionStage = async (
   language: string,
   database?: UsageDatabase,
 ): Promise<DefinitionStage> => {
-  const db = database ?? (await import('./server/db')).postgresPool;
+  const db: UsageDatabase = database ?? (await import('./server/db')).postgresPool;
   const result = await db.query<{ count: string }>(
     `SELECT count(*)::text AS count FROM word_states WHERE user_id = $1 AND language = $2 AND reading_exposure_count >= $3`,
     [accountKey, language, KNOWN_READING_THRESHOLD],

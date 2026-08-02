@@ -23,15 +23,15 @@ Copy `.env.example` to `.env.local`. Configure `DATABASE_URL`, a new Melody v1 `
 ```dotenv
 LLM_GATEWAY_BASE_URL=http://127.0.0.1:3000/v1
 LLM_GATEWAY_API_KEY=your-key
-MELODY_ALLOWED_MODELS=gpt-5.5
-GOOGLE_GEMINI_BASE_URL=https://api.muskapi.cc
+MELODY_ALLOWED_MODELS=gpt-5.5,gpt-5.6-xhigh
+GOOGLE_GEMINI_BASE_URL=https://gateway.example.com
 GEMINI_API_KEY=your-key
-GEMINI_MODEL=gemini-3-flash-preview
+GEMINI_MODEL=gemini-3.5-flash-extra-low
 ```
 
 Attachment binaries use private S3-compatible object storage. For local development, `docker compose up -d postgres minio` starts MinIO on `http://localhost:9000` with its console on `http://localhost:9001`; create the configured `S3_BUCKET` before uploading. Keep the S3 credentials server-side. Uploads use short-lived, key-specific PUT URLs, and downloads use short-lived GET URLs with an attachment disposition. Run pending deletion jobs with `npm run objects:cleanup -- 20`.
 
-The default allowed model is `gpt-5.5`. Use `MELODY_ALLOWED_MODELS` to configure the model IDs Melody may request from the gateway. Every completed source response is then sent to the fixed `GEMINI_MODEL` through `GOOGLE_GEMINI_BASE_URL` and streamed back as a sandboxed HTML document. The Gemini key remains server-side.
+The allowed formal-answer models are `gpt-5.5` and the hidden maximum-effort alias `gpt-5.6-xhigh`. Use `MELODY_ALLOWED_MODELS` to configure the model IDs Melody may request from the gateway. Every completed source response is then sent to the fixed `GEMINI_MODEL` through `GOOGLE_GEMINI_BASE_URL` and streamed back as a sandboxed HTML document. The Gemini key remains server-side.
 
 
 ## Administrator access
