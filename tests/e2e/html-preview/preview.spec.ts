@@ -64,24 +64,41 @@ test('adapts generated HTML to Melody dark mode without inverting images twice',
   await expect.poll(() => frame.locator('canvas').evaluate((node) => getComputedStyle(node).filter)).toContain('invert(1)');
 });
 
-test('streams in one stable shell and executes scripts once after completion', async ({ page }) => {
+test('keeps the streaming frame visible until the completed document is painted', async ({ page }) => {
+  await page.addInitScript(() => {
+    const addEventListener = window.addEventListener.bind(window);
+    window.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      if (type !== 'message') return addEventListener(type, listener, options);
+      const delayedListener = (event: Event) => {
+        const message = event as MessageEvent;
+        const dispatch = () => typeof listener === 'function' ? listener(message) : listener.handleEvent(message);
+        if (message.data?.type === 'melody-html-preview:visible') window.setTimeout(dispatch, 500); else dispatch();
+      };
+      return addEventListener(type, delayedListener, options);
+    }) as typeof window.addEventListener;
+  });
   await page.goto('/html-preview-test');
-  const iframe = page.locator('iframe[title="Generated HTML preview"]');
-  await expect(iframe).toHaveCount(1);
-  const shellElement = await iframe.evaluate((node) => { (node as HTMLIFrameElement & { marker?: string }).marker = 'shell'; return true; });
-  expect(shellElement).toBe(true);
-  const frame = page.frameLocator('iframe[title="Generated HTML preview"]');
+  const shell = page.locator('iframe[data-preview-frame="streaming"]');
+  await expect(shell).toHaveAttribute('title', 'Generated HTML preview');
+  await shell.evaluate((node) => { (node as HTMLIFrameElement & { marker?: string }).marker = 'shell'; });
+  const frame = page.frameLocator('iframe[data-preview-frame="streaming"]');
   await expect(frame.locator('#card')).toContainText('Hello');
   await frame.locator('#name').fill('typed value');
   await page.getByRole('button', { name: 'Append', exact: true }).click();
   await expect(frame.locator('#more')).toContainText('More');
   expect(await frame.locator('#name').inputValue()).toBe('typed value');
-  expect(await iframe.evaluate((node) => (node as HTMLIFrameElement & { marker?: string }).marker)).toBe('shell');
   expect(await frame.locator('body').first().evaluate(() => (window as typeof window & { executionCount?: number }).executionCount)).toBeUndefined();
 
   await page.getByRole('button', { name: 'Complete' }).click();
-  await expect.poll(() => iframe.evaluate((node) => (node as HTMLIFrameElement & { marker?: string }).marker)).toBeUndefined();
-  const staticFrame = page.frameLocator('iframe[title="Generated HTML preview"]');
+  const loadingFrame = page.locator('iframe[data-preview-frame="static"]');
+  await expect(loadingFrame).toHaveAttribute('title', 'Generated HTML preview loading');
+  await expect(shell).toHaveCSS('opacity', '1');
+  await expect(loadingFrame).toHaveCSS('opacity', '0');
+  expect(await shell.evaluate((node) => (node as HTMLIFrameElement & { marker?: string }).marker)).toBe('shell');
+
+  await expect(loadingFrame).toHaveAttribute('title', 'Generated HTML preview', { timeout: 2_000 });
+  await expect(loadingFrame).toHaveCSS('opacity', '1');
+  const staticFrame = page.frameLocator('iframe[data-preview-frame="static"]');
   await expect.poll(() => staticFrame.locator('body').first().evaluate(() => (window as typeof window & { executionCount?: number }).executionCount)).toBe(1);
   expect(await staticFrame.locator('body').first().evaluate(() => localStorage.getItem('ok'))).toBe('1');
 });
